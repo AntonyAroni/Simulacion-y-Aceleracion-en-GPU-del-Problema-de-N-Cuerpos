@@ -13,6 +13,7 @@ import torch
 from torch.optim import Optimizer
 from ..core.config import OptimizerConfig
 from .losses import SelfAdaptivePhysicsLoss
+from .muon_optimizer import MuonOptimizer, SOAPMuonOptimizer
 
 
 class SOAPOptimizer(Optimizer):
@@ -143,8 +144,8 @@ class SOAPOptimizer(Optimizer):
 
 class SurrogateTrainer:
     """
-    Orquestador de entrenamiento para el SymplecticTransformerOperator utilizando
-    SOAP + Cosine Annealing + SelfAdaptivePhysicsLoss.
+    Orquestador de entrenamiento para operadores neuronales utilizando
+    fábrica extensible de optimizadores (AdamW, Muon, SOAP, SOAP-Muon) + Cosine Annealing + SelfAdaptivePhysicsLoss.
     """
 
     def __init__(
@@ -152,20 +153,46 @@ class SurrogateTrainer:
         model: torch.nn.Module,
         loss_fn: SelfAdaptivePhysicsLoss,
         config: OptimizerConfig,
+        optimizer_name: str = "soap",
     ) -> None:
         self.model = model
         self.loss_fn = loss_fn
         self.config = config
+        self.optimizer_name = optimizer_name.lower()
 
         all_params = list(model.parameters()) + list(loss_fn.parameters())
-        self.optimizer = SOAPOptimizer(
-            params=all_params,
-            lr=config.lr,
-            betas=config.betas,
-            shampoo_beta=config.shampoo_beta,
-            weight_decay=config.weight_decay,
-            precondition_frequency=config.precondition_frequency,
-        )
+        if self.optimizer_name == "adamw":
+            self.optimizer: Optimizer = torch.optim.AdamW(
+                params=all_params,
+                lr=config.lr,
+                betas=config.betas,
+                weight_decay=config.weight_decay,
+            )
+        elif self.optimizer_name == "muon":
+            self.optimizer = MuonOptimizer(
+                params=all_params,
+                lr=config.lr,
+                betas=config.betas,
+                weight_decay=config.weight_decay,
+            )
+        elif self.optimizer_name == "soap_muon":
+            self.optimizer = SOAPMuonOptimizer(
+                params=all_params,
+                lr=config.lr,
+                betas=config.betas,
+                shampoo_beta=config.shampoo_beta,
+                weight_decay=config.weight_decay,
+                precondition_frequency=config.precondition_frequency,
+            )
+        else:
+            self.optimizer = SOAPOptimizer(
+                params=all_params,
+                lr=config.lr,
+                betas=config.betas,
+                shampoo_beta=config.shampoo_beta,
+                weight_decay=config.weight_decay,
+                precondition_frequency=config.precondition_frequency,
+            )
         self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             self.optimizer, T_max=config.epochs, eta_min=config.lr * 0.02
         )

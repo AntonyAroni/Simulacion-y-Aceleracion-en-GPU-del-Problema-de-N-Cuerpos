@@ -1,10 +1,11 @@
-# Proyecto Final de Física Computacional (UNSA 2026-B)
-## Simulación y Aceleración en GPU del Problema de $N$-Cuerpos: Integradores Simplécticos (Yoshida 4.º Orden) vs. Runge-Kutta 4 y Operadores Basados en Transformers
+# Simulación, Visualización y Aceleración en GPU del Problema de $N$-Cuerpos
+## Integradores Simplécticos (Yoshida 4.º Orden) vs. RK4, Transformers $E(3)$-Equivariantes, Caos Fractal y Diagnóstico Visual con Vision Transformers
 
-**Estudiante:** Antony Aroni Jarata  
-**Programa:** Ciencia de la Computación, 10.º Semestre — Universidad Nacional de San Agustín (UNSA)  
-**Docente del Curso:** Dr. Danny Giancarlo Apaza Veliz  
-**Hardware de Experimentación:** NVIDIA GeForce RTX 4050 Laptop GPU (Ada Lovelace, CUDA / PyTorch 2.15)  
+**Universidad Nacional de San Agustín de Arequipa (UNSA)** — Escuela Profesional de Ciencia de la Computación  
+**Asignatura:** Física Computacional (E) — Semestre 2026-B  
+**Docente:** Dr. Danny Giancarlo Apaza Veliz  
+**Autores:** Aroni Jarata, Antony · Colque Flores, Gerardo Javier · Llampi Hancco, Yamil Yonder  
+**Hardware de Experimentación:** NVIDIA GeForce RTX 4050 Laptop GPU (6 GB VRAM, Ada Lovelace, CUDA 13.5 / PyTorch 2.15)  
 
 ---
 
@@ -12,58 +13,64 @@
 
 ```
 0_PROYECTO/
-├── README.md                                  # Índice general y guía de ejecución
-├── 01_DIAGNOSTICO_PERFIL_Y_SILABO.md          # Cruce exhaustivo CV vs. Sílabo UNSA
-├── 02_ESTADO_DEL_ARTE_Y_PAPERS.md             # Taxonomía de papers base (2019–2026)
-├── 03_MATRIZ_COMPARATIVA_PROS_CONTRAS.md      # Evaluación multidimensional de rutas
-├── 04_PROPUESTA_Y_HOJA_DE_RUTA_FINAL.md       # Formulación matemática y cronograma
-├── 05_OPTIMIZADORES_Y_ARQUITECTURA_SOTA.md    # Papers SOTA: SOAP (2025), Pérdida Adaptativa y Variedad Simpléctica
-├── run_benchmark_pipeline.py                  # Orquestador maestro de entrenamiento y benchmarks en GPU
-├── src/                                       # Paquete de software modular bajo principios SOLID
-│   ├── core/
-│   │   ├── config.py                          # Dataclasses inmutables de configuración
-│   │   ├── state.py                           # PhaseSpaceState (soporte tensorial [B, N, 3] en GPU)
-│   │   └── interfaces.py                      # Contratos abstractos (IForceKernel, IIntegrator, ISurrogateModel)
+├── README.md                                  # Guía general de arquitectura y ejecución
+├── launch_visualizer.py                       # Lanzador del visualizador científico interactivo (PySide6 + GPU)
+├── run_full_ablation_suite.py                 # Suite integral: 6 experimentos, ablaciones, fractales, ViT y 6 figuras
+├── run_benchmark_pipeline.py                  # Benchmark base de integradores y escalabilidad HPC
+├── src/                                       # Paquete modular bajo principios SOLID
+│   ├── core/                                  # Configuraciones inmutables, PhaseSpaceState e interfaces SOLID
 │   ├── physics/
-│   │   ├── gravity_kernel.py                  # Kernel Gravitacional O(N^2) con ruta dual: Exacta FP64 y GEMM Tensor-Core
-│   │   ├── invariants.py                      # Auditoría de Hamiltoniano (H=T+V), Momento Lineal (P), Angular (L) y Virial
-│   │   └── initial_conditions.py              # Órbita Figura-8 (Chenciner-Montgomery) y Cúmulo Globular de Plummer
-│   ├── integrators/
-│   │   ├── euler.py                           # Euler Explícito y Euler-Cromer (Tema 07 Sílabo)
-│   │   ├── runge_kutta.py                     # RK2 y RK4 Clásico (Temas 08 y 10 Sílabo)
-│   │   └── symplectic.py                      # Velocity Verlet (Orden 2) y Yoshida Simpléctico 4.º Orden (Tema 11)
+│   │   ├── gravity_kernel.py                  # Kernel O(N^2) dual: FP64 exacto (N<=32) y GEMM Tensor-Core (N>32)
+│   │   ├── invariants.py                      # Auditoría de Hamiltoniano H, Momento Lineal P, Angular L y Virial
+│   │   ├── initial_conditions.py              # Órbita Figura-8 (Chenciner-Montgomery) y Cúmulo de Plummer
+│   │   └── chaos_fractals.py                  # Cuencas Fractales de Escape, FTLE en GPU y Dimensión Box-Counting D0
+│   ├── integrators/                           # Euler, Euler-Cromer, RK2, RK4, Velocity Verlet, Yoshida 4.º Orden
 │   ├── models/
-│   │   ├── embeddings.py                      # Tokenizador Fase-Espacio + Activación Espectral Wavelet-Fourier (PINNsFormer)
-│   │   ├── attention.py                       # Autoatención Guiada por Potencial Gravitacional (SympGNN / Transolver)
-│   │   ├── projection.py                      # Proyección Diferenciable en la Variedad Iso-Energética y de Momento Angular
-│   │   └── transformer.py                     # SymplecticTransformerOperator y adaptador Liskov SurrogateTransformerIntegrator
+│   │   ├── baselines.py                       # Baselines de comparación: MLP Caja Negra y Vanilla Transformer
+│   │   ├── embeddings.py                      # Tokenizador + Activación espectral Wavelet-Fourier (PINNsFormer)
+│   │   ├── attention.py                       # Autoatención guiada por potencial gravitacional
+│   │   ├── projection.py                      # Proyección ortogonal 3D exacta sobre invariantes de Noether (P0, L0, E0)
+│   │   ├── transformer.py                     # SymplecticTransformerOperator v1 + adaptador Liskov universales
+│   │   └── equivariant_transformer.py         # Arquitectura Propuesta v2: E(3)-Equivariant Symplectic Transformer
 │   ├── optimization/
-│   │   ├── losses.py                          # SelfAdaptivePhysicsLoss (Incertidumbre Homocedástica Aprendible)
-│   │   └── soap_optimizer.py                  # Optimizador de 2.º Orden SOAP (Shampoo + Adam en Eigenbasis, ICLR/NeurIPS 2025)
+│   │   ├── losses.py                          # SelfAdaptivePhysicsLoss (incertidumbre homocedástica aprendible)
+│   │   ├── soap_optimizer.py                  # Optimizador SOAP (ICLR 2025) + Fábrica de optimizadores en SurrogateTrainer
+│   │   └── muon_optimizer.py                  # Optimizador Muon (Newton-Schulz) e Híbrido SOAP-Muon (arXiv:2607.02499)
+│   ├── vision/
+│   │   └── phase_vit.py                       # BaselinePhaseCNN vs. HybridCNNViTChaosMonitor (Attention Rollout 2D)
 │   ├── pipeline/
-│   │   └── pipeline_farm.py                   # Arquitectura Esquelética Pipeline-Farm sobre CUDA Streams (Emitter-Farm-Collector)
+│   │   └── pipeline_farm.py                   # Esqueleto paralelo Pipeline-Farm sobre CUDA Streams
+│   ├── ui/
+│   │   └── visualizer_app.py                  # Visualizador interactivo PySide6 (Gaussian Splats + Fractal + Monitor ViT)
 │   └── visualization/
-│       └── plotter.py                         # Generador de gráficas de estándar IEEE/Scopus a 300 DPI
+│       └── plotter.py                         # Generador de las 6 figuras científicas (300 DPI)
 ├── tests/
-│   └── test_solid_suite.py                    # Suite de pruebas unitarias de conservación física, contratos SOLID y GPU
-└── results/
-    ├── REPORTE_RESULTADOS_EXPERIMENTALES.md   # Tablas cuantitativas generadas por la RTX 4050
-    └── figures/                               # Figuras científicas (300 DPI)
-        ├── fig1_orbitas_y_espacio_fases.png
-        ├── fig2_conservacion_hamiltoniano.png
-        └── fig3_optimizador_soap_y_escalabilidad_gpu.png
+│   └── test_solid_suite.py                    # 5 pruebas unitarias: Newton, Yoshida, Equivariancia SO(3), SOAP-Muon, ViT
+├── checkpoints/                               # Pesos entrenados en GPU para carga inmediata en el visualizador
+├── results/
+│   ├── REPORTE_ABLACIONES_COMPLETO.md         # Tablas experimentales completas (Tablas 1 a 6)
+│   ├── fractal_basin.npz                      # Caché de 9,216 universos fractales FTLE
+│   └── figures/                               # 6 figuras científicas de 300 DPI (fig1..fig6)
+└── informe/
+    ├── informe.tex                            # Informe científico completo en LaTeX (con diagrama TikZ y 26 citas)
+    └── informe.pdf                            # Documento compilado final (13 páginas)
 ```
 
 ---
 
-### Comandos Rápidos de Ejecución y Verificación
+### Comandos de Ejecución
 
-1. **Ejecutar la suite de pruebas unitarias (Verificación SOLID y Leyes de Conservación):**
+1. **Verificar pruebas unitarias (SOLID, Equivariancia $SO(3)$, Noether 3D, SOAP-Muon y CNN-ViT):**
    ```bash
    PYTHONPATH=0_PROYECTO python3 -m unittest discover -s 0_PROYECTO/tests -p "test_*.py" -v
    ```
 
-2. **Ejecutar el pipeline completo de entrenamiento SOAP, benchmarks de invariantes y gráficas:**
+2. **Ejecutar la suite completa de ablaciones, fractales en GPU, Visión y generación de figuras:**
    ```bash
-   python3 0_PROYECTO/run_benchmark_pipeline.py
+   PYTHONPATH=0_PROYECTO python3 0_PROYECTO/run_full_ablation_suite.py
+   ```
+
+3. **Lanzar el visualizador científico interactivo en tiempo real (`PySide6` + GPU):**
+   ```bash
+   python3 0_PROYECTO/launch_visualizer.py
    ```

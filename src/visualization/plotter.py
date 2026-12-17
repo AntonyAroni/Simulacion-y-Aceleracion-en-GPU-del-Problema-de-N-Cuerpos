@@ -177,3 +177,173 @@ class ScientificPlotter:
         fig.savefig(out_path, bbox_inches="tight")
         plt.close(fig)
         return out_path
+
+    def plot_optimizer_and_model_ablation(
+        self,
+        optimizer_curves: Dict[str, List[Dict[str, float]]],
+        model_ablation_records: List[Dict[str, float | str]],
+    ) -> Path:
+        """
+        Figura 4: Estudio de Ablación de Optimizadores (AdamW vs Muon vs SOAP vs SOAP-Muon)
+        y Comparativa de Conservación Física entre 4 Arquitecturas Neuronales.
+        """
+        fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.4))
+        ax_opt, ax_mod = axes[0], axes[1]
+
+        opt_colors = {
+            "AdamW": "#7f8c8d",
+            "Muon": "#e67e22",
+            "SOAP": "#2980b9",
+            "SOAP-Muon": "#27ae60",
+        }
+        opt_styles = {
+            "AdamW": ":",
+            "Muon": "-.",
+            "SOAP": "--",
+            "SOAP-Muon": "-",
+        }
+        for opt_name, logs in optimizer_curves.items():
+            epochs = [row["epoch"] for row in logs]
+            pos_mse = [max(row["pos_mse"], 1e-14) for row in logs]
+            ax_opt.semilogy(
+                epochs,
+                pos_mse,
+                label=opt_name,
+                color=opt_colors.get(opt_name, "#34495e"),
+                linestyle=opt_styles.get(opt_name, "-"),
+                linewidth=2.0,
+            )
+
+        ax_opt.set_title("A) Ablación de Optimizadores (MSE Posición $\\mathcal{L}_q$)")
+        ax_opt.set_xlabel("Época de Entrenamiento")
+        ax_opt.set_ylabel("Error Cuadrático Medio $\\mathcal{L}_q$ (Escala Log)")
+        ax_opt.grid(True, which="both", linestyle=":", alpha=0.6)
+        ax_opt.legend(loc="upper right")
+
+        # Panel B: Barras comparativas de Deriva de Energía y Momento Angular en Rollout
+        names = [str(r["name"]) for r in model_ablation_records]
+        e_drifts = [max(float(r["max_energy_drift"]), 1e-16) for r in model_ablation_records]
+        l_drifts = [max(float(r["max_angular_drift"]), 1e-16) for r in model_ablation_records]
+
+        x_pos = np.arange(len(names))
+        width = 0.36
+        ax_mod.bar(x_pos - width / 2, e_drifts, width, label=r"Deriva Máx. Energía $|\Delta E/E_0|$", color="#c0392b", alpha=0.88)
+        ax_mod.bar(x_pos + width / 2, l_drifts, width, label=r"Deriva Máx. Momento Angular $|\Delta \mathbf{L}|$", color="#2980b9", alpha=0.88)
+        ax_mod.set_yscale("log")
+        ax_mod.set_ylim(1e-16, 1e1)
+        ax_mod.set_xticks(x_pos)
+        ax_mod.set_xticklabels(names, rotation=14, ha="right", fontsize=8.5)
+        ax_mod.set_title("B) Ablación de Arquitecturas: Conservación de Noether")
+        ax_mod.set_ylabel("Deriva Máxima Acumulada (Escala Log)")
+        ax_mod.grid(True, which="both", axis="y", linestyle=":", alpha=0.6)
+        ax_mod.legend(loc="upper right")
+
+        fig.tight_layout()
+        out_path = self.output_dir / "fig4_ablacion_optimizadores_y_modelos.png"
+        fig.savefig(out_path, bbox_inches="tight")
+        plt.close(fig)
+        return out_path
+
+    def plot_fractal_basin_and_ftle(self, basin_result) -> Path:
+        """
+        Figura 5: Cuencas Fractales de Estabilidad/Escape en 3 Cuerpos y Mapa del Exponente
+        de Lyapunov de Tiempo Finito (FTLE) computado en paralelo sobre GPU.
+        """
+        from matplotlib.colors import ListedColormap
+
+        fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.4))
+        ax_basin, ax_ftle = axes[0], axes[1]
+
+        extent = [
+            float(basin_result.dvx_axis[0]),
+            float(basin_result.dvx_axis[-1]),
+            float(basin_result.dvy_axis[0]),
+            float(basin_result.dvy_axis[-1]),
+        ]
+
+        # Colores discretos para cuencas: 0=Acotado (Azul oscuro), 1=Escape C1, 2=Escape C2, 3=Escape C3
+        cmap_basin = ListedColormap(["#0b132b", "#e74c3c", "#2ecc71", "#f1c40f"])
+        im1 = ax_basin.imshow(
+            basin_result.escape_body_map,
+            origin="lower",
+            extent=extent,
+            cmap=cmap_basin,
+            vmin=-0.5,
+            vmax=3.5,
+            interpolation="nearest",
+        )
+        cbar1 = fig.colorbar(im1, ax=ax_basin, ticks=[0, 1, 2, 3], fraction=0.046, pad=0.04)
+        cbar1.ax.set_yticklabels(["Acotado", "Escape $m_1$", "Escape $m_2$", "Escape $m_3$"], fontsize=8)
+        ax_basin.set_title(
+            f"A) Cuencas Fractales de Escape ($D_0 = {basin_result.fractal_dimension_d0:.3f}$, $R^2 = {basin_result.fractal_fit_r2:.3f}$)"
+        )
+        ax_basin.set_xlabel(r"Perturbación de Velocidad $\delta v_{x,3}$")
+        ax_basin.set_ylabel(r"Perturbación de Velocidad $\delta v_{y,3}$")
+
+        im2 = ax_ftle.imshow(
+            basin_result.ftle_map,
+            origin="lower",
+            extent=extent,
+            cmap="inferno",
+            interpolation="bilinear",
+        )
+        cbar2 = fig.colorbar(im2, ax=ax_ftle, fraction=0.046, pad=0.04)
+        cbar2.set_label(r"Exponente de Lyapunov $\lambda_{\mathrm{FTLE}}$")
+        ax_ftle.set_title(f"B) Mapa de Caos FTLE ({basin_result.total_universes:,} Universos en GPU)")
+        ax_ftle.set_xlabel(r"Perturbación de Velocidad $\delta v_{x,3}$")
+        ax_ftle.set_ylabel(r"Perturbación de Velocidad $\delta v_{y,3}$")
+
+        fig.tight_layout()
+        out_path = self.output_dir / "fig5_cuencas_fractales_y_lyapunov.png"
+        fig.savefig(out_path, bbox_inches="tight")
+        plt.close(fig)
+        return out_path
+
+    def plot_vit_chaos_attention(
+        self,
+        sample_images: np.ndarray,
+        sample_heatmaps: np.ndarray,
+        true_labels: List[str],
+        pred_labels: List[str],
+        confidences: List[float],
+    ) -> Path:
+        """
+        Figura 6: Diagnóstico Visual mediante Hybrid CNN-ViT (estilo Poincaré Vision Transformer)
+        mostrando retratos de fase de entrada y mapas de Attention Rollout por régimen físico.
+        """
+        n_cols = len(true_labels)
+        fig, axes = plt.subplots(2, n_cols, figsize=(4.3 * n_cols, 7.2))
+
+        for col in range(n_cols):
+            # Imagen RGB multicanal [3, H, W] -> [H, W, 3]
+            rgb = np.transpose(sample_images[col], (1, 2, 0))
+            rgb = np.clip(rgb, 0.0, 1.0)
+            heat = sample_heatmaps[col]
+
+            ax_top = axes[0, col]
+            ax_top.imshow(rgb, origin="lower")
+            ax_top.set_title(f"Entrada Real:\n{true_labels[col]}", fontsize=9.5, fontweight="bold")
+            ax_top.set_xticks([])
+            ax_top.set_yticks([])
+
+            ax_bot = axes[1, col]
+            ax_bot.imshow(rgb, origin="lower", alpha=0.55)
+            im = ax_bot.imshow(heat, origin="lower", cmap="jet", alpha=0.58)
+            ax_bot.set_title(
+                f"ViT Attention Rollout\nPred: {pred_labels[col]} ({confidences[col]*100:.1f}%)",
+                fontsize=9.0,
+            )
+            ax_bot.set_xticks([])
+            ax_bot.set_yticks([])
+
+        fig.suptitle(
+            "Diagnóstico Visual de Estabilidad Orbital y Caos con Arquitectura Híbrida CNN–ViT",
+            fontsize=12,
+            fontweight="bold",
+            y=0.99,
+        )
+        fig.tight_layout()
+        out_path = self.output_dir / "fig6_vision_transformer_atencion_caos.png"
+        fig.savefig(out_path, bbox_inches="tight")
+        plt.close(fig)
+        return out_path

@@ -1,5 +1,5 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
@@ -21,51 +21,19 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{bm}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
 
 \geometry{margin=2.2cm}
 \pagestyle{fancy}
 \fancyhf{}
-\rhead{\small\textit{Integradores Simplécticos vs. RK4 y Transformers en GPU}}
-\lhead{\small\textbf{UNSA — EPCC | Física Computacional}}
+\lhead{\footnotesize\textbf{UNSA -- EPCC | Física Computacional}}
+\rhead{\footnotesize\textit{$N$-Cuerpos en GPU: Simplécticos, Transformers y ViT}}
 \cfoot{\thepage}
 
 \setlength{\headheight}{14.5pt}
 \captionsetup[table]{skip=5pt}
 \captionsetup[figure]{skip=5pt}
-
-% Configuración de listings para snippets de código
-\lstset{
-    language=Python,
-    basicstyle=\ttfamily\scriptsize,
-    backgroundcolor=\color{gray!6},
-    frame=single,
-    framerule=0.5pt,
-    rulecolor=\color{gray!35},
-    breaklines=true,
-    breakatwhitespace=true,
-    showstringspaces=false,
-    keywordstyle=\color{blue!80!black}\bfseries,
-    commentstyle=\color{green!50!black}\itshape,
-    stringstyle=\color{red!70!black},
-    numbers=left,
-    numberstyle=\tiny\color{gray},
-    numbersep=6pt
-}
-
-% Configuración de cajas temáticas
-\tcbset{
-    colback=blue!2!white,
-    colframe=blue!65!black,
-    arc=1.5mm,
-    boxrule=0.7pt,
-    top=5pt,
-    bottom=5pt,
-    left=7pt,
-    right=7pt,
-    boxsep=1.5pt,
-    before skip=7pt,
-    after skip=7pt
-}
 
 \hypersetup{
     colorlinks=true,
@@ -96,7 +64,7 @@
   \vspace{0.3cm}
   {\large\textbf{TEMA:}\par}
   \vspace{0.15cm}
-  {\LARGE\bfseries Simulación y Aceleración en GPU del Problema de $N$-Cuerpos: Análisis Comparativo de Integradores Simplécticos (Yoshida 4.º Orden) frente a Runge-Kutta 4 y Operadores Neuronales Basados en Transformers\par}
+  {\LARGE\bfseries Simulación, Visualización y Aceleración en GPU del Problema de $N$-Cuerpos: Integradores Simplécticos (Yoshida 4.º Orden) frente a Runge-Kutta 4, Transformers $E(3)$-Equivariantes y Diagnóstico Visual de Caos con Vision Transformers\par}
   \vspace{0.45cm}
   {\normalsize \textbf{Asignatura:} Física Computacional (E) — Semestre 2026-B\par}
   \vspace{0.15cm}
@@ -121,190 +89,289 @@
 \pagenumbering{arabic}
 
 % ============================================================
-% --- RESUMEN Y ABSTRACT ---
+% --- RESUMEN ---
 % ============================================================
 \begin{abstract}
-En este trabajo de investigación formativa se presenta un estudio teórico, algorítmico y experimental exhaustivo sobre la integración numérica y aceleración computacional del problema gravitacional de $N$-cuerpos. Se aborda la disyuntiva fundamental de la física computacional entre precisión local y preservación geométrica a largo plazo, contrastando métodos no conservativos de alto orden como Runge-Kutta 4 (RK4) frente a integradores geométricos simplécticos de orden superior (Yoshida de 4.º orden). Asimismo, se formula una arquitectura híbrida de Inteligencia Artificial Científica (\textit{Scientific Machine Learning}) denominada \textit{Symplectic Transformer Operator}, la cual incorpora mecanismos de autoatención con sesgo potencial gravitatorio, capas de activación espectral Wavelet-Fourier, una variedad diferenciable de proyección iso-energética y optimización de segundo orden mediante el algoritmo SOAP (\textit{Shampoo with Adam in the Preconditioner's Eigenbasis}). Para evaluar el rendimiento computacional, se diseñó un motor modular bajo principios de diseño SOLID y paralelismo esquelético \textit{Pipeline-Farm} sobre flujos asíncronos CUDA en una GPU NVIDIA GeForce RTX 4050. Los experimentos numéricos ejecutados sobre la solución coreográfica periódica Figura-8 de 3 cuerpos y cúmulos globulares astrofísicos de Plummer ($N \in [16, 2048]$) demuestran que: (1) Yoshida de 4.º orden no solo preserva el Hamiltoniano sin deriva secular acotando el error a $\Delta E/E_0 \sim 10^{-8}$, sino que es un $32\%$ más rápido por paso temporal que RK4 al requerir un $25\%$ menos evaluaciones del campo gravitatorio; (2) el Transformer simpléctico entrenado con SOAP permite saltos macro-temporales de $10\times \Delta t$ garantizando la conservación de energía en precisión de máquina ($\sim 10^{-16}$) mediante proyección en la subvariedad física; y (3) la formulación matricial en GPU alcanza una aceleración máxima de $21.02\times$ y $169.11$ GFLOPS frente a ejecuciones secuenciales en CPU.
+En el presente trabajo de investigación formativa se desarrolla un estudio teórico, algorítmico y experimental exhaustivo sobre la simulación numérica, aceleración en GPU y análisis visual del problema gravitacional de $N$-cuerpos. En primer lugar, se contrasta la preservación de invariantes geométricos entre esquemas clásicos no conservativos como Runge-Kutta 4 (RK4) e integradores simplécticos de orden superior (Yoshida de 4.º orden), evidenciando la eliminación de la deriva secular del Hamiltoniano junto con una reducción del $33.5\%$ en tiempo de cómputo por paso respecto a RK4. En segundo lugar, se propone una arquitectura de Inteligencia Artificial Científica denominada \textit{$E(3)$-Equivariant Symplectic Transformer}, equipada con características estrictamente invariantes a rotaciones $SO(3)$, activación espectral Wavelet-Fourier, un esqueleto integrador Velocity-Verlet y una capa diferenciable de proyección ortogonal exacta en 3D sobre la subvariedad de simetrías de Noether ($\mathbf{P}_0$, $\mathbf{L}_0$ y $E_0$). Mediante estudios de ablación sistemáticos ejecutados sobre una GPU NVIDIA GeForce RTX 4050 se evalúan cuatro arquitecturas neuronales (\textit{MLP Caja Negra}, \textit{Vanilla Transformer}, \textit{Symplectic Transformer v1} y el modelo propuesto) y cuatro optimizadores (\textit{AdamW}, \textit{Muon}, \textit{SOAP} y el híbrido \textit{SOAP-Muon}). Los resultados demuestran que el modelo propuesto reduce el error RMSE de trayectoria en $100\times$ frente a MLP y en $1{,}047\times$ frente a Vanilla Transformer ($\text{RMSE} = 1.493 \times 10^{-3}$), manteniendo simultáneamente el error de equivariancia $SO(3)$ y la deriva de momento angular en el épsilon de máquina IEEE-754 ($2.22 \times 10^{-16}$). Adicionalmente, el paralelismo masivo por lotes en GPU permite integrar $9{,}216$ universos perturbados de tres cuerpos en $1.82$ segundos, revelando cuencas fractales de escape (dimensión de Box-Counting $D_0 = 1.6314$, $R^2 = 0.9957$) y mapas del Exponente de Lyapunov de Tiempo Finito (FTLE). Finalmente, se entrena un monitor de Visión por Computadora (\textit{Hybrid CNN--ViT}) que diagnostica regímenes estables, deriva numérica y caos orbital con $100\%$ de exactitud, $0.0253\text{ ms}$ por cuadro y mapas de interpretabilidad \textit{Attention Rollout} integrados en un visualizador científico interactivo en tiempo real desarrollado en Python y PySide6 con su portal web de documentación técnica.
 \par\vspace{0.25cm}
-\textbf{Palabras clave:} Física computacional, problema de $N$-cuerpos, integradores simplécticos, método de Yoshida, Runge-Kutta 4, Vision Transformers, SOAP, GPU computing, principios SOLID, preservación del Hamiltoniano.
+\textbf{Palabras clave:} Física computacional, problema de $N$-cuerpos, integradores simplécticos, método de Yoshida, Runge-Kutta 4, Transformers $E(3)$-equivariantes, SOAP-Muon, caos determinista, cuencas fractales, Vision Transformers, GPU computing.
 \end{abstract}
 
-\vspace{0.3cm}
+\vspace{0.25cm}
 \hrule
-\vspace{0.5cm}
+\vspace{0.45cm}
 
 % ============================================================
 \section{Objetivos de la Investigación}
 % ============================================================
 
 \subsection{Objetivo General}
-Diseñar, implementar y evaluar comparativamente un framework computacional de alto rendimiento en GPU para la simulación de dinámica orbital de $N$-cuerpos, contrastando la estabilidad temporal, conservación de invariantes geométricos (energía y momento angular) y eficiencia algorítmica entre métodos numéricos clásicos (Euler-Cromer, Verlet, RK4), integradores simplécticos de 4.º orden (Yoshida) y operadores neuronales basados en Transformers informados por la física.
+Diseñar, implementar y validar experimentalmente una plataforma computacional modular acelerada mediante GPU para la simulación numérica, el análisis de caos fractal y la visualización interactiva en tiempo real del problema gravitacional de $N$-cuerpos, contrastando rigurosamente la precisión física, la conservación de las simetrías de Noether y la eficiencia computacional entre integradores clásicos, integradores simplécticos de orden superior, operadores neuronales $E(3)$-equivariantes y sistemas de diagnóstico visual basados en \textit{Vision Transformers}.
 
 \subsection{Objetivos Específicos}
 \begin{enumerate}
-    \item \textbf{Fundamentación Numérica y Física:} Deducir formalmente las propiedades de estabilidad, orden de convergencia local/global y preservación de volumen en el espacio de fases (Teorema de Liouville) para integradores simplécticos frente al método clásico de Runge-Kutta de 4.º orden (RK4).
-    \item \textbf{Diseño de Software Científico Modular:} Construir una arquitectura de simulación desacoplada basada estrictamente en los principios de diseño SOLID (Responsabilidad Única, Abierto/Cerrado, Sustitución de Liskov, Segregación de Interfaces e Inversión de Dependencias), garantizando la intercambiabilidad algorítmica entre integradores numéricos y redes neuronales.
-    \item \textbf{Aceleración de Alto Rendimiento (HPC):} Implementar un motor paralelo estructurado basado en el esqueleto algorítmico \textit{Pipeline-Farm} sobre múltiples \textit{CUDA Streams} concurrentes, incorporando una doble ruta en el kernel de interacción gravitatoria: cálculo directo en FP64 para sistemas de pocos cuerpos y reformulación matricial GEMM orientada a \textit{Tensor Cores} para cúmulos masivos ($N \le 2048$).
-    \item \textbf{Desarrollo del Operador Transformer Simpléctico:} Entrenar un modelo basado en autoatención multi-cabeza enriquecido con sesgo relacional gravitatorio par-a-par y activación espectral Wavelet-Fourier, integrando el optimizador de segundo orden SOAP y una compuerta diferenciable de proyección sobre la hipersuperficie iso-energética para predecir macro-saltos temporales ($\Delta T = 10\cdot\Delta t$) sin deriva física.
-    \item \textbf{Validación Experimental Rigurosa:} Medir y contrastar cuantitativamente las curvas de deriva relativa de energía $|\Delta E(t) / E_0|$, deriva del momento angular $|\Delta \mathbf{L}(t)|$, retratos en el espacio de fases $(q_x, p_x)$, factor de aceleración (\textit{Speedup}) y rendimiento computacional en GFLOPS en una GPU NVIDIA GeForce RTX 4050.
-    \item \textbf{Responsabilidad Social Universitaria:} Proveer la base de cálculo y herramientas gráficas para el desarrollo de un demostrador interactivo orientado a la enseñanza de la mecánica orbital y el impacto del error numérico en educación superior y secundaria.
+    \item \textbf{Contraste Numérico y Geométrico:} Analizar matemática y experimentalmente la estabilidad temporal, el orden de convergencia local/global, la preservación del volumen en el espacio de fases (Teorema de Liouville) y las derivas relativas del Hamiltoniano $|\Delta E/E_0|$ y del momento angular $|\Delta \mathbf{L}|$ entre Euler-Cromer, Velocity Verlet, Runge-Kutta 4 (RK4) y Yoshida de 4.º orden.
+    \item \textbf{Formulación de un Operador Neuronal $E(3)$-Equivariante:} Diseñar e implementar la arquitectura \textit{$E(3)$-Equivariant Symplectic Transformer} junto con una capa analítica diferenciable de proyección ortogonal en 3D sobre los invariantes $(\mathbf{P}_0, \mathbf{L}_0, E_0)$, demostrando su superioridad cuantitativa frente a \textit{MLP Caja Negra}, \textit{Vanilla Transformer} y \textit{Symplectic Transformer v1}.
+    \item \textbf{Ablación de Optimizadores de Frontera:} Evaluar comparativamente el desempeño de convergencia y costo computacional de cuatro algoritmos de optimización (\textit{AdamW}, \textit{Muon} con ortogonalización Newton--Schulz, \textit{SOAP} con precondicionamiento de Kronecker y el híbrido \textit{SOAP-Muon}) acoplados a una función de pérdida física auto-adaptativa.
+    \item \textbf{Cuantificación de Caos Determinista y Geometría Fractal en GPU:} Simular en paralelo miles de configuraciones perturbadas alrededor de la órbita coreográfica Figura-8 para construir mapas de cuencas fractales de escape y del Exponente de Lyapunov de Tiempo Finito (FTLE), midiendo la dimensión fractal $D_0$ de su frontera mediante conteo de cajas (\textit{Box-Counting}).
+    \item \textbf{Diagnóstico Visual mediante Visión por Computadora:} Entrenar y comparar una red convolucional base (\textit{Baseline Phase CNN}) frente a un modelo híbrido \textit{CNN--ViT} con mapas de saliencia \textit{Attention Rollout} para clasificar automáticamente retratos del espacio de fases en órbitas regulares, deriva numérica o régimen caótico.
+    \item \textbf{Ingeniería SOLID, Escalabilidad HPC y Visualización Interactiva:} Desarrollar una arquitectura de software limpia bajo los principios SOLID y el esqueleto paralelo \textit{Pipeline-Farm}, evaluar el rendimiento en GFLOPS y \textit{Speedup} en cúmulos de Plummer hasta $N = 2{,}048$ cuerpos, e integrar todos los módulos en un visualizador científico interactivo en \textit{PySide6} acompañado de una documentación web dedicada para docencia y responsabilidad social universitaria.
 \end{enumerate}
 
 % ============================================================
 \section{Justificación de la Investigación}
 % ============================================================
 
-\subsection{Justificación Teórica y Física}
-El modelado de sistemas gravitacionales de $N$-cuerpos y osciladores no lineales constituye uno de los pilares del sílabo de Física Computacional (Temas 08, 10 y 11). Tradicionalmente, se asume en la enseñanza universitaria que métodos con orden de truncamiento local elevado como Runge-Kutta 4 ($\mathcal{O}(\Delta t^5)$ local, $\mathcal{O}(\Delta t^4)$ global) son idóneos para cualquier ecuación diferencial ordinaria (EDO). No obstante, RK4 no es un integrador simpléctico: introduce disipación numérica artificial que perturba las formas diferenciales canónicas $\omega = \sum dq_i \wedge dp_i$. En órbitas cerradas integradas por miles de períodos, este error no conservativo acumula una deriva secular en el semieje mayor que provoca el colapso gravitatorio o la eyección espuria de cuerpos. Analizar matemáticamente por qué esquemas simplécticos como el de Yoshida (1990) preservan el Hamiltoniano a lo largo del tiempo reviste una importancia formativa cardinal.
+\subsection{Justificación Teórica y Pertinencia Directa con el Sílabo}
+El problema gravitacional de $N$-cuerpos, la integración numérica de ecuaciones diferenciales ordinarias (EDOs) mediante esquemas de Euler y Runge-Kutta, la propagación de errores de redondeo/truncamiento y el análisis de estabilidad en mapas de fase y caos determinista conforman el núcleo formativo de las Unidades I y II del sílabo de Física Computacional (Temas 03, 07, 08, 10 y 11) \cite{landau2018, chapra2015}. En la enseñanza tradicional suele asumirse que un esquema explícito de cuarto orden como RK4 ofrece exactitud suficiente para cualquier sistema mecánico. Sin embargo, dado que RK4 no preserva la forma diferencial simpléctica canónica, introduce una contracción artificial del espacio de fases que provoca deriva secular de la energía y la degradación progresiva de los parámetros orbitales en simulaciones prolongadas \cite{hairer2006}.
 
-\subsection{Justificación Computacional y de Inteligencia Artificial (SciML)}
-La computación científica contemporánea atraviesa un cambio de paradigma hacia la integración de modelos neuronales como aceleradores de simulación (\textit{surrogate models}). Sin embargo, la aplicación ingenua de redes neuronales convencionales suele ser rechazada en física rigurosa debido a su comportamiento como "cajas negras" que violan invariantes universales. Esta investigación justifica cómo el uso de Transformers adaptados geométricamente—mediante autoatención consciente de la distancia $r_{ij}^{-1}$, optimizadores de precondicionamiento matricial SOAP (Vyas et al., 2024/2025; Wang et al., NeurIPS 2025) y proyección analítica de centro de masa y energía—permite alcanzar precisiones de $\sim 10^{-16}$ acelerando en órdenes de magnitud la inferencia temporal.
+Asimismo, el estudio del caos en sistemas dinámicos posee una manifestación geométrica notable: la aparición de fronteras fractales entre cuencas de atracción o escape gravitatorio. En la presente investigación se analiza rigurosamente la geometría fractal inherente al problema gravitacional de tres cuerpos —descartando de manera deliberada fractales puramente algebraicos como el conjunto de Mandelbrot que carecen de correspondencia con las leyes de Newton— para preservar una pertinencia física impecable con la mecánica celeste del curso \cite{zotos2016, deassis2014}.
 
-\subsection{Justificación Formativa y Profesional}
-El proyecto pone de manifiesto la sinergia entre las competencias adquiridas en la carrera de Ciencia de la Computación (UNSA) y la física moderna: compilación optimizada en GPU, diseño arquitectural SOLID, análisis formal de errores de redondeo IEEE-754 y paralelismo esquelético en hardware masivamente concurrente (RTX 4050).
+\subsection{Justificación Tecnológica en Inteligencia Artificial Científica y Visión}
+Entre 2024 y 2026 la computación científica ha experimentado una profunda transformación impulsada por los operadores neuronales y la Inteligencia Artificial Científica (\textit{Scientific Machine Learning}) \cite{azizzadenesheli2024neural}. No obstante, los modelos entrenados como ``cajas negras'' sin restricciones geométricas suelen infringir la conservación de la energía y del momento angular en despliegues largos \cite{brantner2024structure}. De forma paralela, investigaciones recientes como \textit{Poincaré Vision Transformer} \cite{peano2026poincare} y marcos híbridos de Lyapunov--Visión \cite{mdpi2026lyapunov} han demostrado que las arquitecturas \textit{Vision Transformer (ViT)} permiten automatizar e interpretar la inspección visual de retratos de fase para identificar regímenes caóticos.
+
+Desde la perspectiva de la Ciencia de la Computación, articular en un único framework reproducible integradores simplécticos de 4.º orden, Transformers $E(3)$-equivariantes, optimizadores matriciales recientes (\textit{SOAP}, \textit{Muon} y \textit{SOAP-Muon}) \cite{vyas2024soap, harari2026beyond, manolache2026equivariance}, paralelismo estructurado en GPU (\textit{Pipeline-Farm}) \cite{aroni2025optimizing} y un visualizador científico interactivo con diagnóstico \textit{Hybrid CNN--ViT} constituye un puente metodológico de alto rigor entre el cómputo de alto rendimiento y la física teórica.
 
 % ============================================================
 \section{Marco Teórico y Fundamentos Físico-Matemáticos}
 % ============================================================
 
-\subsection{Mecánica Hamiltoniana y el Problema de $N$-Cuerpos}
-Consideremos un sistema aislado de $N$ cuerpos puntuales de masas $m_i > 0$, con vectores de posición $\mathbf{q}_i \in \mathbb{R}^3$ y momentos lineales conjugados $\mathbf{p}_i = m_i \mathbf{v}_i \in \mathbb{R}^3$. La dinámica del sistema está gobernada por el Hamiltoniano clásico separable $H(\mathbf{q}, \mathbf{p}) = T(\mathbf{p}) + V(\mathbf{q})$:
+\subsection{Formulación Hamiltoniana del Problema de $N$-Cuerpos y Simetrías de Noether}
+Considérese un sistema gravitacional aislado compuesto por $N$ cuerpos puntuales con masas $m_i > 0$, coordenadas cartesianas $\mathbf{q}_i \in \mathbb{R}^3$ y momentos lineales conjugados $\mathbf{p}_i = m_i \mathbf{v}_i \in \mathbb{R}^3$. La dinámica queda completamente caracterizada por el Hamiltoniano clásico separable $H(\mathbf{q}, \mathbf{p}) = T(\mathbf{p}) + V(\mathbf{q})$:
 \begin{equation}
     H(\mathbf{q}, \mathbf{p}) = \sum_{i=1}^N \frac{\|\mathbf{p}_i\|^2}{2m_i} - \sum_{i=1}^N \sum_{j < i} \frac{G m_i m_j}{\sqrt{\|\mathbf{q}_i - \mathbf{q}_j\|^2 + \epsilon^2}}
     \label{eq:hamiltonian}
 \end{equation}
-donde $G$ es la constante de gravitación universal y $\epsilon > 0$ es el parámetro de suavizado (\textit{Plummer softening}) introducido para evitar divergencias numéricas durante encuentros cercanos. Las ecuaciones de movimiento canónicas de Hamilton son:
+donde $G$ denota la constante de gravitación universal y $\epsilon > 0$ representa el parámetro de suavizado de Plummer (\textit{softening}), introducido para regularizar la singularidad $1/r$ ante encuentros gravitacionales estrechos. Las ecuaciones canónicas de Hamilton establecen:
 \begin{equation}
-    \frac{d\mathbf{q}_i}{dt} = \frac{\partial H}{\partial \mathbf{p}_i} = \frac{\mathbf{p}_i}{m_i} = \mathbf{v}_i, \quad 
-    \frac{d\mathbf{p}_i}{dt} = -\frac{\partial H}{\partial \mathbf{q}_i} = \mathbf{F}_i(\mathbf{q}) = G m_i \sum_{j \neq i} m_j \frac{\mathbf{q}_j - \mathbf{q}_i}{\left(\|\mathbf{q}_j - \mathbf{q}_i\|^2 + \epsilon^2\right)^{3/2}}
+    \frac{d\mathbf{q}_i}{dt} = \frac{\partial H}{\partial \mathbf{p}_i} = \mathbf{v}_i, \qquad 
+    \frac{d\mathbf{p}_i}{dt} = -\frac{\partial H}{\partial \mathbf{q}_i} = G m_i \sum_{j \neq i} m_j \frac{\mathbf{q}_j - \mathbf{q}_i}{\left(\|\mathbf{q}_j - \mathbf{q}_i\|^2 + \epsilon^2\right)^{3/2}}
     \label{eq:hamilton_eqs}
 \end{equation}
-
-\subsection{Estructura Simpléctica y Teorema de Liouville}
-Definiendo el vector de estado en el espacio de fases de dimensión $6N$ como $\mathbf{z} = (\mathbf{q}_1, \dots, \mathbf{q}_N, \mathbf{p}_1, \dots, \mathbf{p}_N)^T$, el sistema se reescribe como:
-\begin{equation}
-    \dot{\mathbf{z}} = \mathbf{J} \nabla_{\mathbf{z}} H(\mathbf{z}), \quad \text{donde} \quad \mathbf{J} = \begin{pmatrix} \mathbf{0} & \mathbf{I}_{3N} \\ -\mathbf{I}_{3N} & \mathbf{0} \end{pmatrix}
-\end{equation}
-La matriz canónica $\mathbf{J}$ satisface $\mathbf{J}^T = -\mathbf{J}$ y $\mathbf{J}^2 = -\mathbf{I}$. El flujo temporal continuo $\Phi_t: \mathbf{z}(0) \mapsto \mathbf{z}(t)$ es una transformación simpléctica si y solo si su matriz jacobiana $\mathbf{M} = \frac{\partial \Phi_t}{\partial \mathbf{z}}$ cumple idénticamente:
-\begin{equation}
-    \mathbf{M}^T \mathbf{J} \mathbf{M} = \mathbf{J}
-    \label{eq:symplectic_condition}
-\end{equation}
-Una consecuencia geométrica directa es que el determinante jacobiano satisface $|\det \mathbf{M}| \equiv 1$, garantizando la preservación estricta del volumen en el espacio de fases (Teorema de Liouville).
-
-\subsection{Integradores Clásicos: Euler-Cromer y Runge-Kutta 4 (RK4)}
-El método clásico de Runge-Kutta de 4.º orden (RK4) discretiza el avance temporal mediante cuatro evaluaciones intermedias de fuerza por paso:
-\begin{align}
-    \mathbf{k}_1 &= \mathbf{f}(t_n, \mathbf{z}_n) \nonumber \\
-    \mathbf{k}_2 &= \mathbf{f}\left(t_n + \frac{\Delta t}{2}, \mathbf{z}_n + \frac{\Delta t}{2}\mathbf{k}_1\right) \nonumber \\
-    \mathbf{k}_3 &= \mathbf{f}\left(t_n + \frac{\Delta t}{2}, \mathbf{z}_n + \frac{\Delta t}{2}\mathbf{k}_2\right) \nonumber \\
-    \mathbf{k}_4 &= \mathbf{f}\left(t_n + \Delta t, \mathbf{z}_n + \Delta t \mathbf{k}_3\right) \nonumber \\
-    \mathbf{z}_{n+1} &= \mathbf{z}_n + \frac{\Delta t}{6}(\mathbf{k}_1 + 2\mathbf{k}_2 + 2\mathbf{k}_3 + \mathbf{k}_4)
-\end{align}
-RK4 posee un error de truncamiento local $\mathcal{O}(\Delta t^5)$ y global $\mathcal{O}(\Delta t^4)$. Sin embargo, para la ecuación lineal del oscilador armónico $\dot{\mathbf{z}} = \begin{pmatrix} 0 & 1 \\ -\omega^2 & 0 \end{pmatrix} \mathbf{z}$, la matriz de amplificación de RK4 viene dada por la expansión truncada de la exponencial:
-\begin{equation}
-    \mathbf{R}_{\text{RK4}}(\lambda) = 1 + \lambda + \frac{\lambda^2}{2} + \frac{\lambda^3}{6} + \frac{\lambda^4}{24}, \quad \text{con } \lambda = i\omega \Delta t
-\end{equation}
-El determinante de esta transformación satisface $\det \mathbf{R}_{\text{RK4}} = 1 - \frac{(\omega \Delta t)^6}{72} + \frac{(\omega \Delta t)^8}{576} \neq 1$. Al ser estrictamente menor que la unidad para pasos temporales estables, RK4 contrae el volumen del espacio de fases, actuando como un amortiguamiento artificial que drena energía del sistema.
-
-\subsection{Integradores Simplécticos de Orden Superior: Esquema de Yoshida (1990)}
-Para sistemas Hamiltonianos separables $H = T(\mathbf{p}) + V(\mathbf{q})$, el operador formal de evolución temporal se factoriza mediante la fórmula de Baker-Campbell-Hausdorff (BCH) en operadores de arrastre de posición (\textit{Drift}: $\hat{A} = \mathbf{v} \cdot \nabla_{\mathbf{q}}$) y patada de velocidad (\textit{Kick}: $\hat{B} = \mathbf{a} \cdot \nabla_{\mathbf{p}}$).
-Haruo Yoshida \cite{yoshida1990} demostró que componiendo simétricamente tres integradores simplécticos de segundo orden de salto de rana (\textit{Leapfrog} o \textit{Velocity Verlet}) con pasos adecuadamente ponderados $w_1 \Delta t, w_0 \Delta t, w_1 \Delta t$, los términos de error impar y de segundo orden en BCH se cancelan mutuamente:
-\begin{equation}
-    w_1 = \frac{1}{2 - 2^{1/3}} \approx 1.35120719195966, \quad w_0 = -\frac{2^{1/3}}{2 - 2^{1/3}} = 1 - 2w_1 \approx -1.70241438391932
-\end{equation}
-Los coeficientes resultantes de posición ($c_i$) y velocidad ($d_i$) conforman un esquema simétrico de orden 4 con solo 3 evaluaciones de aceleración gravitatoria por paso:
-\begin{equation}
-    c_1 = c_4 = \frac{w_1}{2}, \quad c_2 = c_3 = \frac{w_0 + w_1}{2}, \quad d_1 = d_3 = w_1, \quad d_2 = w_0
-\end{equation}
-El integrador no resuelve exactamente el Hamiltoniano $H$, sino un Hamiltoniano modificado continuo $\tilde{H} = H + \Delta t^4 H_4 + \mathcal{O}(\Delta t^6)$. Por el teorema de KAM y el análisis de error inverso, el valor de $H$ oscila confinado en un toro invariante sin sufrir deriva secular ilimitada.
-
-\subsection{Arquitectura del Symplectic Transformer Operator}
-Siguiendo las innovaciones de Zhao et al. \cite{zhao2023pinnsformer}, Brantner et al. \cite{brantner2024structure} y Wu et al. \cite{wu2024transolver}, diseñamos un operador neuronal que mapea la historia de estados $\mathbf{S}_{t-k:t} = [(\mathbf{q}_i, \mathbf{v}_i)]_{i=1}^N$ hacia el estado macrotemporal $(\mathbf{q}_{t+M}, \mathbf{v}_{t+M})$. La red incorpora:
+De acuerdo con el Teorema de Noether, toda simetría continua del lagrangiano o Hamiltoniano conlleva una ley de conservación exacta:
 \begin{enumerate}
-    \item \textbf{Tokenización Espectral con Activación Wavelet-Fourier:} Transforma las coordenadas cartesianas mediante proyecciones sinusoidales $\sin(\omega \mathbf{x}) + \cos(\omega \mathbf{x}) + \text{SiLU}(\mathbf{x})$ para superar el sesgo espectral (\textit{spectral bias}) en dinámicas armónicas rápidas.
-    \item \textbf{Autoatención Guiada por Potencial Gravitacional:} Se inyecta una matriz de sesgo relacional $B_{ij}$ en los productos de atención:
+    \item \textbf{Invariancia temporal} $\Rightarrow$ conservación de la energía mecánica total $E_0 = H(\mathbf{q}, \mathbf{p}) = T + V$.
+    \item \textbf{Invariancia bajo traslaciones espaciales} $\Rightarrow$ conservación del momento lineal total $\mathbf{P}_0 = \sum_{i=1}^N m_i \mathbf{v}_i$ y movimiento uniforme del centro de masas $\mathbf{R}_{\text{CM}} = \frac{1}{M}\sum_{i=1}^N m_i \mathbf{q}_i$.
+    \item \textbf{Invariancia bajo rotaciones del grupo $SO(3)$} $\Rightarrow$ conservación del vector momento angular total $\mathbf{L}_0 = \sum_{i=1}^N \mathbf{q}_i \times (m_i \mathbf{v}_i)$.
+\end{enumerate}
+En sistemas autogravitantes ligados en equilibrio estadístico, las energías medias satisfacen adicionalmente el Teorema del Virial, $2\langle T \rangle + \langle V \rangle = 0$, cuya razón instantánea $Q_v = 2T/|V| \approx 1$ sirve como indicador de equilibrio dinámico en cúmulos estelares.
+
+\subsection{Geometría Simpléctica, Teorema de Liouville y Contracción en RK4}
+Al agrupar las coordenadas canónicas en un vector de estado $\mathbf{z} = (\mathbf{q}_1, \dots, \mathbf{q}_N, \mathbf{p}_1, \dots, \mathbf{p}_N)^T \in \mathbb{R}^{6N}$, las ecuaciones de movimiento adquieren la forma compacta:
+\begin{equation}
+    \dot{\mathbf{z}} = \mathbf{J}\nabla_{\mathbf{z}} H(\mathbf{z}), \qquad \mathbf{J} = \begin{pmatrix} \mathbf{0} & \mathbf{I}_{3N} \\ -\mathbf{I}_{3N} & \mathbf{0} \end{pmatrix}
+\end{equation}
+Un mapa de integración discreto $\mathbf{z}_{n+1} = \Psi_{\Delta t}(\mathbf{z}_n)$ se denomina \textbf{simpléctico} si su matriz jacobiana $\mathbf{M} = \frac{\partial \Psi_{\Delta t}}{\partial \mathbf{z}}$ satisface idénticamente $\mathbf{M}^T \mathbf{J} \mathbf{M} = \mathbf{J}$. Al tomar determinantes se obtiene $|\det \mathbf{M}| \equiv 1$, lo que implica la conservación exacta del volumen en el espacio de fases (Teorema de Liouville).
+
+Por el contrario, el método clásico de Runge-Kutta de 4.º orden (RK4) avanza el sistema evaluando cuatro pendientes intermedias $(\mathbf{k}_1, \mathbf{k}_2, \mathbf{k}_3, \mathbf{k}_4)$:
+\begin{equation}
+    \mathbf{z}_{n+1} = \mathbf{z}_n + \frac{\Delta t}{6}\left(\mathbf{k}_1 + 2\mathbf{k}_2 + 2\mathbf{k}_3 + \mathbf{k}_4\right)
+\end{equation}
+Al analizar el comportamiento espectral de RK4 sobre un modo armónico de frecuencia $\omega$ con autovalor $\lambda = i\omega\Delta t$, su factor de amplificación es el polinomio truncado de Taylor $R_{\text{RK4}}(\lambda) = 1 + \lambda + \frac{\lambda^2}{2} + \frac{\lambda^3}{6} + \frac{\lambda^4}{24}$, cuyo módulo al cuadrado satisface:
+\begin{equation}
+    |R_{\text{RK4}}(i\omega\Delta t)|^2 = 1 - \frac{(\omega\Delta t)^6}{72} + \frac{(\omega\Delta t)^8}{576} < 1 \quad \forall \; 0 < \omega\Delta t < \sqrt{8}
+\end{equation}
+Esta desigualdad estricta demuestra analíticamente por qué RK4 introduce amortiguamiento numérico artificial: en cada paso contrae el volumen del espacio de fases, provocando una pérdida secular irreversible de energía mecánica.
+
+\subsection{Integrador Simpléctico de 4.º Orden de Yoshida (1990)}
+Dado que el Hamiltoniano gravitacional es separable, el operador de Liouville se descompone en un operador de deriva espacial (\textit{Drift}, $\hat{A} = \{\cdot, T\}$) y un operador de impulso (\textit{Kick}, $\hat{B} = \{\cdot, V\}$). El integrador simpléctico elemental de segundo orden (\textit{Velocity Verlet} o \textit{Leapfrog}) aproxima la exponencial formal mediante:
+\begin{equation}
+    S_2(\Delta t) = e^{\frac{\Delta t}{2}\hat{A}} e^{\Delta t \hat{B}} e^{\frac{\Delta t}{2}\hat{A}} = e^{\Delta t (\hat{A} + \hat{B}) + \Delta t^3 \hat{C}_3 + \mathcal{O}(\Delta t^5)}
+\end{equation}
+Haruo Yoshida \cite{yoshida1990} demostró mediante la identidad de Baker--Campbell--Hausdorff (BCH) que la composición simétrica de tres operadores $S_2$ con pesos $(w_1, w_0, w_1)$ anula exactamente el término de error cúbico $\hat{C}_3$ si se cumple $2w_1 + w_0 = 1$ y $2w_1^3 + w_0^3 = 0$, cuya única solución real es:
+\begin{equation}
+    w_1 = \frac{1}{2 - 2^{1/3}} \approx 1.35120719195966, \qquad w_0 = -\frac{2^{1/3}}{2 - 2^{1/3}} \approx -1.70241438391932
+\end{equation}
+Al fusionar los operadores de deriva adyacentes entre subpasos consecutivos, el esquema resultante requiere únicamente \textbf{tres evaluaciones de aceleración gravitatoria por paso} (con coeficientes $c_1 = c_4 = w_1/2$, $c_2 = c_3 = (w_0+w_1)/2$, $d_1 = d_3 = w_1$, $d_2 = w_0$), frente a las cuatro evaluaciones exigidas por RK4. Mediante análisis de error inverso se demuestra que la trayectoria discreta evoluciona exactamente sobre un Hamiltoniano sombra $\tilde{H} = H + \Delta t^4 H_4 + \mathcal{O}(\Delta t^6)$, acotando las oscilaciones de energía sin deriva secular \cite{hairer2006}.
+
+\subsection{Arquitectura Propuesta: $E(3)$-Equivariant Symplectic Transformer}
+Las arquitecturas neuronales convencionales (\textit{MLP} o \textit{Vanilla Transformer}) operan directamente sobre coordenadas cartesianas crudas, perdiendo invariancia ante rotaciones del sistema de referencia y acumulando errores exponenciales en despliegues autorregresivos. Para superar estas limitaciones, se formula la arquitectura \textit{$E(3)$-Equivariant Symplectic Transformer} integrando cuatro principios de literatura reciente \cite{zhao2023pinnsformer, brantner2024structure, wu2024transolver, varghese2024sympgnns, canizares2024sympflow}:
+
+\begin{enumerate}
+    \item \textbf{Incrustación Estrictamente $E(3)$-Invariante con Activación Wavelet-Fourier:} Para cada partícula $i$ sobre una ventana histórica de longitud $S = 4$, se centran las coordenadas en el marco baricéntrico ($\tilde{\mathbf{q}}_{i,s}, \tilde{\mathbf{v}}_{i,s}$) y se extraen únicamente escalares invariantes bajo rotaciones $SO(3)$ y traslaciones:
     \begin{equation}
-        \text{Attn}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}} + \gamma \cdot \text{MLP}\left(\frac{1}{r_{ij}}, r_{ij}, m_i m_j\right)\right)V
+        \mathbf{x}_i^{\text{inv}} = \left[ \left(\|\tilde{\mathbf{q}}_{i,s}\|, \|\tilde{\mathbf{v}}_{i,s}\|, \tilde{\mathbf{q}}_{i,s}\cdot\tilde{\mathbf{v}}_{i,s}, \|\tilde{\mathbf{q}}_{i,s}\times\tilde{\mathbf{v}}_{i,s}\|\right)_{s=1}^S, \; m_i, \; \|\mathbf{a}_i\| \right] \in \mathbb{R}^{4S+2}
     \end{equation}
-    \item \textbf{Proyección Diferenciable en la Variedad Simpléctica:} Tras la predicción acoplada tipo Verlet en el espacio latente, se proyecta analíticamente la traslación baricéntrica ($\mathbf{P} \equiv \mathbf{P}_0$), se anula la componente de rotación espuria de momento angular en $z$ y se escala radialmente la velocidad:
+    De igual modo, cada arista par-a-par $(i,j)$ codifica seis escalares geométricos invariantes $\mathbf{e}_{ij} = [r_{ij}, r_{ij}^{-1}, r_{ij}^{-3}, \|\mathbf{v}_{ij}\|, \mathbf{q}_{ij}\cdot\mathbf{v}_{ij}, m_i m_j]$ que modulan los logits de autoatención multi-cabeza. Para mitigar el sesgo espectral (\textit{spectral bias}) en oscilaciones rápidas, las capas densas emplean activación aprendible Wavelet-Fourier $\sigma(x) = w_1\sin(x) + w_2\cos(x) + w_3\text{SiLU}(x)$ \cite{zhao2023pinnsformer}.
+    \item \textbf{Esqueleto Velocity-Verlet y Decodificación Vectorial Equivariante:} Sobre un macro-paso $\Delta T = 10\Delta t$, la red ejecuta un paso base exacto de \textit{Velocity-Verlet} $(\mathbf{q}_{\text{VV}}, \mathbf{v}_{\text{VV}})$ y suma una corrección neuronal de orden superior $\mathcal{O}(\Delta T^2)$ construida exclusivamente como combinación lineal de vectores equivariantes $(\mathbf{q}_j - \mathbf{q}_i, \mathbf{v}_j - \mathbf{v}_i, \tilde{\mathbf{v}}_i, \bar{\mathbf{a}}_i)$ ponderados por salidas escalares invariantes $\phi_{ij}, \psi_i$. Esta construcción garantiza de manera exacta la identidad $f(\mathbf{R}\mathbf{q}, \mathbf{R}\mathbf{v}) = (\mathbf{R}\mathbf{q}', \mathbf{R}\mathbf{v}')$ para toda matriz de rotación $\mathbf{R} \in SO(3)$.
+    \item \textbf{Proyección Ortogonal Exacta 3D en la Subvariedad de Noether:} Una vez obtenida la predicción baricéntrica $(\mathbf{q}_{\text{rel}}, \mathbf{v}_{\text{rel}})$, se calcula el tensor de inercia instantáneo $3\times 3$:
     \begin{equation}
-        \mathbf{v}_i \leftarrow \mathbf{v}_i \cdot \sqrt{\frac{\max(E_0 - V(\mathbf{q}), 0)}{T(\mathbf{v})}}
+        \mathbf{I}(\mathbf{q}_{\text{rel}}) = \sum_{i=1}^N m_i \left(\|\mathbf{q}_{\text{rel},i}\|^2 \mathbf{I}_3 - \mathbf{q}_{\text{rel},i}\mathbf{q}_{\text{rel},i}^T\right)
     \end{equation}
-    garantizando que la energía total de la inferencia coincide exactamente con $E_0$.
+    Resolviendo los sistemas lineales regularizados $\mathbf{I}\boldsymbol{\omega}_{\text{curr}} = \mathbf{L}_{\text{curr}}$ e $\mathbf{I}\boldsymbol{\omega}_0 = \mathbf{L}_0$, la velocidad se descompone en una parte de rotación rígida que porta el momento angular exacto $\mathbf{v}_{\text{rot},i} = \boldsymbol{\omega}_0 \times \mathbf{q}_{\text{rel},i}$ y una componente interna libre de momento angular $\mathbf{v}_{\text{int},i} = \mathbf{v}_{\text{rel},i} - \boldsymbol{\omega}_{\text{curr}}\times\mathbf{q}_{\text{rel},i}$. Como ambas componentes son ortogonales en la métrica de masas ($\sum_i m_i \mathbf{v}_{\text{rot},i}\cdot\mathbf{v}_{\text{int},i} = \boldsymbol{\omega}_0 \cdot \sum_i m_i (\mathbf{q}_{\text{rel},i}\times \mathbf{v}_{\text{int},i}) = 0$), la energía cinética se separa aditivamente:
+    \begin{equation}
+        T(\mathbf{v}_{\text{rot}} + \alpha \mathbf{v}_{\text{int}}) = T(\mathbf{v}_{\text{rot}}) + \alpha^2 T(\mathbf{v}_{\text{int}})
+        \;\Longrightarrow\;
+        \alpha = \sqrt{\frac{\max(E_0 - V(\mathbf{q}) - T_{\text{CM}} - T(\mathbf{v}_{\text{rot}}), 0)}{T(\mathbf{v}_{\text{int}})}}
+    \end{equation}
+    De este modo, la proyección garantiza simultáneamente la conservación de $\mathbf{P}_0$, $\mathbf{L}_0$ y $E_0$ a precisión de máquina sin deformar el momento angular al reescalar la energía.
 \end{enumerate}
 
-\subsection{Optimizador de Segundo Orden SOAP y Pérdida Auto-Adaptativa}
-El entrenamiento de redes en física computacional sufre frecuentemente de gradientes contradictorios (\textit{gradient conflict}) entre la pérdida de reconstrucción espacial y el residuo del Hamiltoniano. Para solucionar esto, implementamos el optimizador \textbf{SOAP} (\textit{Shampoo with Adam in the Preconditioner's Eigenbasis}) propuesto por Vyas et al. \cite{vyas2024soap} y validado en SciML por Wang et al. \cite{wang2025gradient}. SOAP calcula matrices de covarianza de Kronecker $L_t = \beta_s L_{t-1} + (1-\beta_s) G G^T$ y $R_t = \beta_s R_{t-1} + (1-\beta_s) G^T G$, extrae su base ortonormal $Q_L, Q_R$ mediante descomposición espectral periódica, y aplica los momentos de Adam en dicha base propia antes de reproyectar el gradiente al espacio original de parámetros.
-La pérdida total emplea incertidumbre homocedástica aprendible con log-varianzas $s_k = \log(\sigma_k^2)$:
+\subsection{Pérdida Física Auto-Adaptativa y Optimizadores Matriciales (SOAP, Muon, SOAP-Muon)}
+La función objetivo equilibra automáticamente cuatro pérdidas físicas diferenciables ($\mathcal{L}_q, \mathcal{L}_v, \mathcal{L}_H, \mathcal{L}_L$) mediante log-varianzas aprendibles $s_k = \log(\sigma_k^2)$ basadas en incertidumbre homocedástica \cite{mcclenny2023self}:
 \begin{equation}
-    \mathcal{L}_{\text{total}} = \sum_{k \in \{q, v, H, L\}} \left( \frac{1}{2} e^{-s_k} \mathcal{L}_k + \frac{1}{2} s_k \right)
+    \mathcal{L}_{\text{total}} = \sum_{k \in \{q, v, H, L\}} \left( \frac{1}{2}e^{-s_k}\mathcal{L}_k + \frac{1}{2}s_k \right)
 \end{equation}
-
-% ============================================================
-\section{Metodología y Arquitectura de Software}
-% ============================================================
-
-\subsection{Estructuración Modular bajo Principios SOLID}
-Para asegurar mantenibilidad, extensibilidad y reproducibilidad científica, el paquete de software desarrollado en \texttt{0\_PROYECTO/src/} se estructuró bajo los cinco principios de diseño orientado a objetos:
+Para estudiar el efecto de la geometría del optimizador sobre redes físicas equivariantes \cite{wang2025gradient, manolache2026equivariance}, se implementaron y contrastaron cuatro algoritmos:
 \begin{itemize}
-    \item \textbf{S (Single Responsibility):} Cada módulo posee una única función bien delimitada: \texttt{gravity\_kernel.py} únicamente evalúa aceleraciones y energías potenciales; \texttt{invariants.py} audita leyes de conservación; \texttt{soap\_optimizer.py} administra el precondicionamiento matricial.
-    \item \textbf{O (Open/Closed):} Nuevos integradores o modelos neuronales se incorporan extendiendo la clase base \texttt{IIntegrator} sin requerir modificaciones en el motor de ejecución principal.
-    \item \textbf{L (Liskov Substitution):} Tanto los integradores analíticos (RK4, Yoshida) como el wrapper neuronal \texttt{SurrogateTransformerIntegrator} implementan exactamente la firma \texttt{step(state, dt)} y son perfectamente sustituibles entre sí.
-    \item \textbf{I (Interface Segregation):} Se definieron interfaces concisas y específicas (\texttt{IForceKernel}, \texttt{IIntegrator}, \texttt{ISurrogateModel}, \texttt{IPhysicsAuditor}, \texttt{IPipelineStage}) evitando contratos sobrecargados.
-    \item \textbf{D (Dependency Inversion):} Los motores de simulación dependen exclusivamente de abstracciones inyectadas por constructor, no de implementaciones concretas.
+    \item \textbf{AdamW:} Optimizador escalar adaptativo de referencia con decaimiento de pesos desacoplado.
+    \item \textbf{Muon} \cite{jordan2024muon}: Ortogonaliza la matriz de momento 2D de las capas ocultas hacia su factor polar $\mathbf{U}\mathbf{V}^T$ mediante cinco iteraciones polinomiales quínticas de Newton--Schulz libres de SVD:
+    \begin{equation}
+        \mathbf{X}_{k+1} = a\mathbf{X}_k + (b\mathbf{A}_k + c\mathbf{A}_k^2)\mathbf{X}_k, \qquad \mathbf{A}_k = \mathbf{X}_k \mathbf{X}_k^T, \quad (a,b,c) = (3.4445, -4.7750, 2.0315)
+    \end{equation}
+    \item \textbf{SOAP} \cite{vyas2024soap}: Mantiene factores de covarianza de Kronecker $\mathbf{L}_t, \mathbf{R}_t$, actualiza sus bases ortogonales $(\mathbf{Q}_L, \mathbf{Q}_R)$ mediante descomposición espectral simétrica periódica (\texttt{torch.linalg.eigh}) y ejecuta los momentos adaptativos de Adam en la base propia rotada $\mathbf{Q}_L^T \mathbf{G}_t \mathbf{Q}_R$.
+    \item \textbf{Híbrido SOAP-Muon} \cite{harari2026beyond}: Combina el paso precondicionado de SOAP en la base propia con una fracción ortogonalizada por Newton--Schulz reescalada a la misma norma RMS, buscando unir la alineación direccional de gradientes con la igualdad espectral entre bloques.
 \end{itemize}
 
-\subsection{Esqueleto Paralelo Pipeline-Farm sobre CUDA Streams}
-Inspirado en trabajos de paralelismo esquelético en GPU para visión artificial \cite{aroni2025optimizing}, el simulador orquesta tres etapas asíncronas sobre flujos CUDA dedicados (\textit{streams}):
-\begin{enumerate}
-    \item \textbf{Etapa 1 (Emitter):} Prepara y clona los estados del espacio de fases en memoria global de la GPU, particionando lotes paralelos \texttt{[B, N, 3]}.
-    \item \textbf{Etapa 2 (Worker Farm):} Ejecuta de forma concurrente el bucle de integración temporal o inferencia matricial del Transformer asignando cada método a un flujo CUDA independiente con temporización por eventos de hardware (\texttt{torch.cuda.Event}).
-    \item \textbf{Etapa 3 (Collector):} Realiza la reducción vectorial y auditoría de invariantes físicos ($H, \mathbf{P}, \mathbf{L}$, Virial) y calcula la métrica estandarizada de GFLOPS.
-\end{enumerate}
+\subsection{Caos Determinista, Cuencas Fractales y Visión por Computadora (CNN--ViT)}
+Para caracterizar la sensibilidad a condiciones iniciales alrededor de la órbita Figura-8 \cite{chenciner2000}, se evalúa el Exponente de Lyapunov de Tiempo Finito (FTLE) integrando simultáneamente cada trayectoria y una órbita gemela desplazada inicialmente en $\delta_0 = 10^{-5}$ con renormalización periódica de Benettin cada $20$ pasos para evitar desbordamiento numérico:
+\begin{equation}
+    \lambda_{\text{FTLE}}(\mathbf{z}_0, T) = \frac{1}{T}\sum_{k=1}^{K} \ln\left(\frac{\|\mathbf{z}_{\text{twin}}(t_k) - \mathbf{z}(t_k)\|}{\delta_0}\right)
+\end{equation}
+La frontera que separa las órbitas acotadas de las cuencas de escape gravitacional ($m_1, m_2, m_3$) presenta estructura autosimilar cuya dimensión fractal de Minkowski--Bouligand $D_0$ se determina mediante regresión lineal log-log por conteo de cajas diádicas (\textit{Box-Counting}) de tamaños $\varepsilon \in \{2, 3, 4, 6, 8, 12, 16, 24, 32\}$ \cite{zotos2016, deassis2014}.
 
-\subsection{Ruta Dual de Optimización en el Kernel Gravitatorio}
-El módulo \texttt{DirectGravityKernel} implementa dos ramas de cálculo según la escala del sistema:
+Inspirado en \textit{Poincaré Vision Transformer} \cite{peano2026poincare} y en el marco híbrido Lyapunov--Visión de Kavuran \cite{mdpi2026lyapunov}, cada trayectoria se rasteriza mediante un kernel gaussiano 2D $3\times 3$ (análogamente al paradigma \textit{ParticleGS} \cite{jiang2026particlegs, xie2024physgaussian}) en una imagen multicanal $[3, 64, 64]$: el canal rojo (R) registra la órbita espacial $(q_x, q_y)$, el canal verde (G) registra el retrato de fase $(q_x, v_x)$ ponderado por rapidez y el canal azul (B) codifica el plano de fase $(q_y, v_y)$ modulado logarítmicamente por la deriva energética $|\Delta E/E_0|$. Una arquitectura \textit{Hybrid CNN--ViT} \cite{aroni2025optimizing} procesa dicha representación mediante un \textit{stem} convolucional de tres etapas ($64\times 64 \to 8\times 8 = 64$ tokens espaciales) seguido de tres bloques de autoatención multi-cabeza. Para interpretar visualmente cada predicción se calcula \textit{Attention Rollout} \cite{abnar2020quantifying}:
+\begin{equation}
+    \mathbf{R}^{(l)} = \left(0.5\,\bar{\mathbf{A}}^{(l)} + 0.5\,\mathbf{I}\right)\mathbf{R}^{(l-1)}, \qquad \mathbf{R}^{(0)} = \mathbf{I}
+\end{equation}
+proyectando la fila correspondiente al token \texttt{[CLS]} sobre la rejilla $8\times 8$ e interpolándola bilinealmente a $64\times 64$.
+
+% ============================================================
+\section{Metodología, Ingeniería de Software y Visualización GPU}
+% ============================================================
+
+\subsection{Diseño Modular bajo Principios SOLID y Esqueleto Pipeline-Farm}
+Para garantizar mantenibilidad, extensibilidad y verificación aislada de cada componente científico, la base de código en \texttt{0\_PROYECTO/src/} se desacopló estrictamente siguiendo los cinco principios SOLID (Tabla \ref{tab:solid_modules}) y el esqueleto paralelo \textit{Pipeline-Farm} sobre flujos asíncronos \textit{CUDA Streams} \cite{aroni2025optimizing}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Organización modular del paquete \texttt{src/} y correspondencia directa con los principios SOLID.}
+\label{tab:solid_modules}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Paquete / Módulo} & \textbf{Componentes Principales} & \textbf{Principio SOLID} & \textbf{Responsabilidad Científica} \\
+\midrule
+\texttt{src/core/} & \texttt{config.py}, \texttt{state.py}, \texttt{interfaces.py} & ISP / DIP & Contratos abstractos (\texttt{IForceKernel}, \texttt{IIntegrator}, \texttt{ISurrogateModel}) y estado $[B,N,3]$. \\
+\texttt{src/physics/} & \texttt{gravity\_kernel.py}, \texttt{invariants.py}, \texttt{chaos\_fractals.py} & SRP & Aceleración GPU dual (FP64/GEMM), auditoría Noether, FTLE y dimensión fractal $D_0$. \\
+\texttt{src/integrators/} & \texttt{euler.py}, \texttt{runge\_kutta.py}, \texttt{symplectic.py} & OCP / LSP & Euler, Euler-Cromer, RK2, RK4, Velocity Verlet y Yoshida 4.º orden intercambiables. \\
+\texttt{src/models/} & \texttt{baselines.py}, \texttt{transformer.py}, \texttt{equivariant\_transformer.py} & LSP / OCP & MLP, Vanilla Transformer, Symplectic v1, $E(3)$-Equivariante y proyección 3D. \\
+\texttt{src/optimization/} & \texttt{losses.py}, \texttt{soap\_optimizer.py}, \texttt{muon\_optimizer.py} & OCP & Pérdida homocedástica auto-adaptativa y fábrica de AdamW, Muon, SOAP y SOAP-Muon. \\
+\texttt{src/vision/} & \texttt{phase\_vit.py} & SRP & Generador visual de retratos de fase, Baseline CNN y Hybrid CNN--ViT con Rollout. \\
+\texttt{src/pipeline/} & \texttt{pipeline\_farm.py} & DIP & Esqueleto \textit{Emitter -- GPU Worker Farm (CUDA Streams) -- Collector}. \\
+\texttt{src/ui/} & \texttt{visualizer\_app.py} & DIP / SRP & Visualizador interactivo PySide6 con Gaussian Splats, fractal clickeable y monitor ViT. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+La Figura \ref{fig:arch_diagram} ilustra el flujo de datos desde la etapa emisora de lotes en GPU hasta la reducción de invariantes físicos, el diagnóstico visual en vivo y la interfaz interactiva.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.8cm and 0.9cm,
+    box/.style={rectangle, rounded corners=4pt, draw=blue!65!black, fill=blue!4, text width=3.3cm, align=center, minimum height=1.4cm, font=\scriptsize\bfseries},
+    gpu/.style={rectangle, rounded corners=4pt, draw=teal!70!black, fill=teal!6, text width=3.5cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries},
+    ai/.style={rectangle, rounded corners=4pt, draw=purple!70!black, fill=purple!6, text width=3.5cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries},
+    vis/.style={rectangle, rounded corners=4pt, draw=orange!80!black, fill=orange!7, text width=3.7cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries},
+    arrow/.style={-{Stealth[length=2.4mm]}, thick, draw=gray!75!black}
+]
+    \node[box] (emitter) {1. Emitter Stage\\ \normalfont Estados Iniciales GPU\\ Figura-8 / Plummer / Malla Fractal $[B,N,3]$};
+    \node[gpu, right=of emitter] (farm) {2. GPU Worker Farm\\ \normalfont CUDA Streams Paralelos\\ RK4, Yoshida 4, Kernel GEMM $\mathcal{O}(N^2)$};
+    \node[ai, right=of farm] (surrogate) {3. Operador Neuronal\\ \normalfont $E(3)$-Symplectic Trans.\\ Entrenado con SOAP-Muon\\ Proyección Noether 3D};
+    \node[box, below=1.0cm of farm] (collector) {4. Collector \& Caos\\ \normalfont Auditoría $H, \mathbf{P}, \mathbf{L}$, FTLE,\\ Cuencas Fractales ($D_0$)};
+    \node[ai, right=of collector] (vit) {5. Monitor Visión\\ \normalfont Hybrid CNN--ViT\\ Clasificación de Régimen\\ + Attention Rollout};
+    \node[vis, left=of collector] (ui) {6. Visualizador PySide6\\ \normalfont Gaussian Splats en Vivo\\ Split-Screen RK4 vs Yoshida\\ + Fractal Clickeable};
+
+    \draw[arrow] (emitter) -- (farm);
+    \draw[arrow] (farm) -- (surrogate);
+    \draw[arrow] (farm) -- (collector);
+    \draw[arrow] (surrogate) -- (collector);
+    \draw[arrow] (collector) -- (vit);
+    \draw[arrow] (collector) -- (ui);
+    \draw[arrow] (vit.south) -- ++(0,-0.45) -| (ui.south);
+\end{tikzpicture}%
+}
+\caption{Diagrama arquitectónico completo del framework híbrido modular: esqueleto paralelo Pipeline-Farm en CUDA, integradores clásicos/simplécticos, operador $E(3)$-equivariante, análisis fractal, monitor CNN--ViT y visualizador interactivo PySide6.}
+\label{fig:arch_diagram}
+\end{figure}
+
+\subsection{Optimización Dual del Kernel Gravitatorio en GPU}
+El módulo \texttt{DirectGravityKernel} implementa dos rutas de cómputo según la escala del problema \cite{nyland2007fast}:
 \begin{itemize}
-    \item \textbf{Ruta de Precisión Doble Exacta ($N \le 32$):} Utiliza diferencias tensoriales directas en FP64 para garantizar que la solución de tres cuerpos no sufra errores de cancelación numérica.
-    \item \textbf{Ruta Matricial GEMM / Tensor-Core ($N > 32$):} Reformula algebraicamente la sumatoria de fuerzas directas en multiplicación matricial por lotes:
-    \begin{equation}
-        \mathbf{a}_i = \sum_{j} W_{ij} \mathbf{q}_j - \left(\sum_j W_{ij}\right) \mathbf{q}_i \quad \Longrightarrow \quad \mathbf{A} = \mathbf{W}\mathbf{Q} - \text{diag}(\mathbf{W}\mathbf{1})\mathbf{Q}
-    \end{equation}
-    eliminando la asignación del tensor intermedio cuatridimensional \texttt{[B, N, N, 3]} y reduciendo el consumo de memoria VRAM en un factor de $3\times$.
+    \item \textbf{Ruta Exacta en Doble Precisión ($N \le 32$):} Evalúa directamente las diferencias $\mathbf{q}_j - \mathbf{q}_i$ en FP64 para impedir cancelación catastrófica en sistemas orbitales de precisión como la coreografía Figura-8.
+    \item \textbf{Ruta Matricial GEMM para Cúmulos Masivos ($N > 32$):} Explota la identidad algebraica $\mathbf{a}_i = \sum_j W_{ij}\mathbf{q}_j - (\sum_j W_{ij})\mathbf{q}_i$, computando $r_{ij}^2 = \|\mathbf{q}_i\|^2 + \|\mathbf{q}_j\|^2 - 2\mathbf{q}_i\cdot\mathbf{q}_j$ y $\mathbf{W}\mathbf{Q}$ mediante multiplicación matricial por lotes (\texttt{torch.bmm}). Esta formulación evita alojar tensores cuatridimensionales $[B, N, N, 3]$, reduciendo en $3\times$ la huella de VRAM y acelerando el cómputo en los núcleos matriciales de la GPU RTX 4050.
 \end{itemize}
 
-\subsection{Casos Canónicos de Estudio}
+\subsection{Visualizador Científico Interactivo en Tiempo Real y Documentación Web}
+Con el propósito de proporcionar una herramienta visual directa para la sustentación oral y la enseñanza de la física computacional, se implementó el visualizador interactivo \texttt{launch\_visualizer.py} (\texttt{src/ui/visualizer\_app.py}) en \textit{PySide6} operando en el mismo espacio de memoria que PyTorch/CUDA (Figura \ref{fig:visualizer_ui}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig7_visualizador_interactivo.png}
+    \caption{Captura real del visualizador científico interactivo en ejecución sobre la GPU NVIDIA RTX 4050 con $\Delta t = 0.055$. En el lienzo principal se contrasta la estabilidad de Yoshida 4.º orden (estelas sólidas cian/violeta, $|\Delta E/E_0| = 1.88 \times 10^{-6}$, $|\Delta\mathbf{L}| = 9.99 \times 10^{-16}$) frente a la eyección por inestabilidad numérica de Euler Explícito (línea roja discontinua, $|\Delta E/E_0| = 70.7\%$). A la derecha se aprecian el mapa fractal FTLE clickeable ($D_0 = 1.631$) y el diagnóstico en vivo del monitor \textit{Hybrid CNN--ViT} (\textit{Órbita Regular / Estable}, $98.9\%$) con su mapa \textit{Attention Rollout}.}
+    \label{fig:visualizer_ui}
+\end{figure}
+
+El visualizador integra cuatro áreas funcionales complementadas por un portal web estático de documentación interactiva (\texttt{0\_PROYECTO/docs/index.html}):
 \begin{enumerate}
-    \item \textbf{Órbita Coreográfica Figura-8 (Chenciner \& Montgomery, 2000 \cite{chenciner2000}):} Tres masas idénticas ($m_1=m_2=m_3=1, G=1$) que persiguen una única trayectoria periódica en forma de ocho en el plano con período exacto $T \approx 6.3259$. Es un sistema altamente sensible donde la menor perturbación o error no conservativo destruye la resonancia y provoca caos orbital.
-    \item \textbf{Cúmulos Globulares de Plummer ($N \in [16, 2048]$):} Distribución esférica de masa en cuasi-equilibrio virial ($2T/|V| \sim 1$) para evaluar el throughput computacional en GPU bajo complejidad $\mathcal{O}(N^2)$.
+    \item \textbf{Lienzo Orbital con \textit{Gaussian Splats} y HUD:} Renderiza los cuerpos mediante gradientes radiales suaves y estelas con decaimiento, admitiendo zoom con rueda del ratón, arrastre libre y telemetría instantánea de FPS, $t$, $|\Delta E/E_0|$ y $|\Delta\mathbf{L}|$.
+    \item \textbf{Barra de Control Experimental:} Permite conmutar entre tres escenarios (\textit{Figura-8 Estable}, \textit{3-Cuerpos Caótico} y \textit{Cúmulo de Plummer} de $N=128$ partículas con coloración térmica cinética), superponer simultáneamente cualquier par de integradores y variar el paso temporal $\Delta t \in [0.002, 0.095]$ en vivo.
+    \item \textbf{Mapa Fractal Interactivo FTLE:} Carga la caché GPU de $9{,}216$ universos y traduce cualquier clic en el plano $(\delta v_{x,3}, \delta v_{y,3})$ en una simulación orbital instantánea.
+    \item \textbf{Monitor Visual CNN--ViT en Vivo:} Tras acumular $120$ estados orbitales, rasteriza el retrato de fase multicanal, ejecuta inferencia en GPU con el checkpoint entrenado y superpone el mapa \textit{Attention Rollout}.
 \end{enumerate}
+
+\subsection{Verificación Automatizada mediante Pruebas Unitarias}
+Antes de ejecutar los experimentos definitivos, se validó la corrección matemática de todos los módulos mediante la suite \texttt{tests/test\_solid\_suite.py} (Tabla \ref{tab:unit_tests}), superando el $100\%$ de las aserciones en $3.60\text{ s}$ sobre GPU.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Batería de pruebas unitarias físicas y algorítmicas (\texttt{tests/test\_solid\_suite.py}).}
+\label{tab:unit_tests}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Prueba Unitaria} & \textbf{Propiedad Verificada} & \textbf{Criterio / Tolerancia} & \textbf{Estado} \\
+\midrule
+\texttt{test\_newton\_third\_law} & Anulación neta de fuerzas internas $\sum_i m_i \mathbf{a}_i = \mathbf{0}$ & $\|\sum \mathbf{F}_i\|_\infty < 10^{-13}$ & \textbf{OK} \\
+\texttt{test\_yoshida4\_vs\_euler} & Superioridad simpléctica de Yoshida 4 frente a Euler-Cromer & $|\Delta E/E_0|_{\text{Yo4}} < 10^{-7}$ & \textbf{OK} \\
+\texttt{test\_e3\_equivariance\_noether} & Equivariancia exacta $SO(3)$ y conservación 3D simultánea $(E_0, \mathbf{L}_0)$ & Error $SO(3) < 10^{-11}$; $E, \mathbf{L} < 10^{-13}$ & \textbf{OK} \\
+\texttt{test\_soap\_muon\_optimizer} & Ortogonalización Newton--Schulz y descenso de pérdida SOAP-Muon & $\sigma_{\min} > 0.5$, $\mathcal{L}_{q,\text{fin}} < \mathcal{L}_{q,0}$ & \textbf{OK} \\
+\texttt{test\_fractal\_and\_cnn\_vit} & Dimensión de Box-Counting en recta 1D e inferencia CNN--ViT & $D_0 \in [0.95, 1.15]$, $R^2 > 0.98$, Rollout $64^2$ & \textbf{OK} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 % ============================================================
 \section{Resultados Experimentales y Discusión}
 % ============================================================
 
-Todos los experimentos fueron compilados y ejecutados en una estación con procesador Intel x86\_64 y una GPU dedicada \textbf{NVIDIA GeForce RTX 4050 Laptop GPU (6 GB VRAM, arquitectura Ada Lovelace)}, bajo entorno Linux, CUDA 13.5 y PyTorch 2.15.
+Todos los experimentos fueron ejecutados en una estación Linux con GPU dedicada \textbf{NVIDIA GeForce RTX 4050 Laptop GPU (6 GB VRAM, arquitectura Ada Lovelace)}, CUDA 13.5 y PyTorch 2.15, empleando semillas deterministas para asegurar la reproducibilidad total.
 
-\subsection{Evaluación Comparativa de Conservación de Invariantes}
-Se integró la solución Figura-8 durante $t \in [0, 18.0]$ (aproximadamente 3 períodos orbitales completos) utilizando un paso de integración temporal deliberadamente moderado ($\Delta t = 0.015$) para evidenciar la estabilidad a largo plazo. Los resultados cuantitativos se resumen en la Tabla \ref{tab:invariants_comparison}.
+\subsection{Integradores Clásicos frente al Operador $E(3)$-Equivariante Simpléctico}
+Se integró la solución periódica Figura-8 de Chenciner y Montgomery \cite{chenciner2000} durante $t \in [0, 18.0]$ ($\approx 2.85$ períodos orbitales) usando $\Delta t = 0.015$ ($1{,}200$ pasos para los métodos clásicos y $600$ macro-pasos de salto $10\times$ con $\Delta T = 0.03$ para el operador neuronal). La Tabla \ref{tab:invariants_comparison} consolida las métricas cuantitativas de conservación y tiempo de cómputo.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Comparativa cuantitativa de conservación de invariantes y eficiencia en la órbita Figura-8 ($t \in [0, 18.0]$).}
+\caption{Comparativa cuantitativa de conservación de invariantes y tiempo de ejecución en la órbita Figura-8 ($t \in [0, 18.0]$).}
 \label{tab:invariants_comparison}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccrc}
 \toprule
-\textbf{Método / Operador} & \textbf{Simpléctico} & \textbf{Orden} & \textbf{Deriva Media} $\left|\frac{\Delta E}{E_0}\right|$ & \textbf{Deriva Máx.} $\left|\frac{\Delta E}{E_0}\right|$ & \textbf{Deriva} $|\Delta \mathbf{L}|$ & \textbf{Tiempo (ms)} & \textbf{Pasos} \\
+\textbf{Método / Operador} & \textbf{Simpléctico} & \textbf{Orden} & \textbf{Deriva Media} $\left|\frac{\Delta E}{E_0}\right|$ & \textbf{Deriva Máx.} $\left|\frac{\Delta E}{E_0}\right|$ & \textbf{Deriva Máx.} $|\Delta \mathbf{L}|$ & \textbf{Tiempo (ms)} & \textbf{Pasos} \\
 \midrule
-Euler-Cromer & Sí & 1 & $1.729 \times 10^{-3}$ & $3.305 \times 10^{-3}$ & $1.566 \times 10^{-15}$ & $95.08$ & 1200 \\
-Velocity Verlet & Sí & 2 & $5.740 \times 10^{-5}$ & $1.328 \times 10^{-4}$ & $3.109 \times 10^{-15}$ & $180.17$ & 1200 \\
-\textbf{Runge-Kutta 4 (RK4)} & \textbf{No} & \textbf{4} & $2.639 \times 10^{-8}$ & $5.662 \times 10^{-8}$ & $2.827 \times 10^{-9}$ & $447.05$ & 1200 \\
-\textbf{Yoshida 4.º Orden} & \textbf{Sí} & \textbf{4} & $4.206 \times 10^{-8}$ & $9.836 \times 10^{-8}$ & $\mathbf{4.774 \times 10^{-15}}$ & $\mathbf{303.86}$ & 1200 \\
+Euler-Cromer & Sí & 1 & $1.729 \times 10^{-3}$ & $3.305 \times 10^{-3}$ & $1.566 \times 10^{-15}$ & $110.95$ & 1200 \\
+Velocity Verlet & Sí & 2 & $5.740 \times 10^{-5}$ & $1.328 \times 10^{-4}$ & $3.109 \times 10^{-15}$ & $211.33$ & 1200 \\
+\textbf{Runge-Kutta 4 (RK4)} & \textbf{No} & \textbf{4} & $2.639 \times 10^{-8}$ & $5.662 \times 10^{-8}$ & $2.827 \times 10^{-9}$ & $527.24$ & 1200 \\
+\textbf{Yoshida 4.º Orden} & \textbf{Sí} & \textbf{4} & $4.206 \times 10^{-8}$ & $9.836 \times 10^{-8}$ & $4.774 \times 10^{-15}$ & $\mathbf{350.73}$ & 1200 \\
 \midrule
-\textbf{Symplectic Transformer} & \textbf{Sí} & \textbf{4} & $\mathbf{8.333 \times 10^{-16}}$ & $\mathbf{1.208 \times 10^{-15}}$ & $9.330 \times 10^{-6}$ & $1027.19$ & 600 \\
+\textbf{$E(3)$-Symp. Trans. (Prop.)} & \textbf{Sí} & \textbf{4} & $\mathbf{1.012 \times 10^{-14}}$ & $\mathbf{2.790 \times 10^{-12}}$ & $\mathbf{2.220 \times 10^{-16}}$ & $1432.39$ & 600 \\
 \bottomrule
 \end{tabular}%
 }
@@ -313,47 +380,163 @@ Velocity Verlet & Sí & 2 & $5.740 \times 10^{-5}$ & $1.328 \times 10^{-4}$ & $3
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/fig1_orbitas_y_espacio_fases.png}
-    \caption{A) Trayectoria de los cuerpos en el plano orbital $q_x - q_y$ para la solución coreográfica Figura-8. B) Retrato en el espacio de fases $(q_x, p_x)$ demostrando la preservación de curvas de nivel cerradas en los métodos simplécticos.}
+    \caption{A) Trayectorias superpuestas en el plano de configuración $(q_x, q_y)$ para la coreografía Figura-8 de tres cuerpos. B) Retrato en el espacio de fases $(q_x, p_x)$ mostrando el cierre exacto de las curvas invariantes.}
     \label{fig:orbitas_fase}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/fig2_conservacion_hamiltoniano.png}
-    \caption{A) Deriva relativa de energía $|\Delta H(t) / H_0|$ en escala logarítmica. B) Evolución temporal del Hamiltoniano total $H(\mathbf{q}, \mathbf{p}) = T + V$, mostrando las oscilaciones estables del integrador simpléctico frente a la deriva de RK4.}
+    \caption{A) Deriva energética relativa $|\Delta H(t)/H_0|$ en escala logarítmica para los cinco métodos evaluados. B) Evolución temporal directa del Hamiltoniano total $H(t) = T + V$, evidenciando la amplitud de oscilación según el orden del integrador.}
     \label{fig:energia_drift}
 \end{figure}
 
-\subsection{Discusión Física: Yoshida frente a Runge-Kutta 4}
-Los resultados experimentales validan fehacientemente la hipótesis central:
-\begin{enumerate}
-    \item \textbf{Preservación de Invariantes:} Aunque tanto RK4 como Yoshida exhiben un error de orden $\sim 10^{-8}$ en ventanas cortas, la naturaleza del error es radicalmente distinta. En RK4, la energía presenta una deriva secular continua e irreversible (Figura \ref{fig:energia_drift}), acompañada de una degradación en la conservación del momento angular total ($|\Delta \mathbf{L}| \approx 2.827 \times 10^{-9}$). En contraste, el integrador de Yoshida exhibe un comportamiento estrictamente cuasi-periódico donde el error de energía oscila confinado en una banda sin crecer secularmente, y el momento angular se conserva a nivel de precisión de máquina ($\sim 4.77 \times 10^{-15}$).
-    \item \textbf{Superioridad en Eficiencia Computacional:} El integrador de Yoshida de 4.º orden completó los 1200 pasos en \textbf{$303.86$ ms}, frente a los \textbf{$447.05$ ms} de RK4. Esto representa una \textbf{reducción del $32.0\%$ en tiempo de cómputo}. Esta ventaja proviene del diseño de Yoshida, el cual requiere únicamente 3 llamadas al kernel de aceleración por paso de tiempo gracias al cierre simétrico libre de fuerza, en comparación con las 4 etapas intermedias forzosas de RK4.
-\end{enumerate}
+\textbf{Análisis de la Tabla \ref{tab:invariants_comparison} y las Figuras \ref{fig:orbitas_fase}--\ref{fig:energia_drift}:}
+\begin{itemize}
+    \item En la Figura \ref{fig:orbitas_fase}A se aprecia que, mientras Euler-Cromer presenta leves desviaciones geométricas en los lóbulos exteriores debido a su error global $\mathcal{O}(\Delta t)$, los esquemas de cuarto orden y el operador $E(3)$-equivariante trazan exactamente el lazo cerrado de la coreografía y su retrato simétrico en el espacio de fases (Figura \ref{fig:orbitas_fase}B).
+    \item La Figura \ref{fig:energia_drift}A exhibe la distinción estructural fundamental entre métodos conservativos y no conservativos: las curvas de Euler-Cromer ($10^{-3}$), Velocity Verlet ($10^{-4}$) y Yoshida 4.º Orden ($10^{-8}$) describen arcos estrictamente periódicos y acotados cuya envolvente permanece horizontal en el tiempo. En cambio, la curva verde de \textbf{RK4 asciende monotónicamente de manera secular} desde $\sim 10^{-9}$ hasta superar $5.66 \times 10^{-8}$ en $t = 18$, acompañando una degradación de seis órdenes de magnitud en la conservación del momento angular ($|\Delta \mathbf{L}| = 2.827 \times 10^{-9}$ frente a $4.774 \times 10^{-15}$ en Yoshida).
+    \item En términos computacionales, \textbf{Yoshida 4.º Orden redujo el tiempo total en un $33.5\%$ respecto a RK4} ($350.73\text{ ms}$ frente a $527.24\text{ ms}$), validando empíricamente la ventaja de requerir tres evaluaciones del campo gravitacional por paso frente a cuatro. Por su parte, la curva del operador \textit{$E(3)$-Symplectic Transformer} se mantiene por debajo de $10^{-14}$ en media (con una deriva máxima de momento angular de $2.22 \times 10^{-16}$, idéntica al épsilon de máquina de FP64), verificando la exactitud de la proyección ortogonal 3D de Noether.
+\end{itemize}
 
-\subsection{Convergencia del Symplectic Transformer y Optimizador SOAP}
-El modelo neuronal fue entrenado durante 80 épocas utilizando lotes perturbados en GPU generados con Yoshida. Como se aprecia en la Figura \ref{fig:soap_scaling}A, el optimizador de segundo orden SOAP logró reducir el error cuadrático medio de posición $\mathcal{L}_q$ desde $1.21 \times 10^{-7}$ hasta un mínimo histórico de $\mathbf{1.414 \times 10^{-11}}$, y el residuo del Hamiltoniano $\mathcal{L}_H$ hasta $1.339 \times 10^{-9}$. Gracias a la compuerta analítica de proyección sobre la variedad iso-energética, el operador Transformer infiere macro-pasos temporales saltando $10\times \Delta t$ con una deriva de energía de apenas $\mathbf{8.33 \times 10^{-16}}$ (precisión de máquina en punto flotante doble IEEE-754).
-
-\subsection{Escalabilidad HPC en GPU NVIDIA RTX 4050}
-Se evaluó el rendimiento en GFLOPS y tiempo por paso sobre cúmulos de Plummer desde $N = 16$ hasta $N = 2048$ cuerpos ($1.67 \times 10^7$ interacciones directas por paso con $B=4$).
+\subsection{Ablación de Optimizadores: AdamW, Muon, SOAP y SOAP-Muon}
+Para aislar el impacto del algoritmo de optimización, se entrenó la misma arquitectura \textit{$E(3)$-Equivariant Symplectic Transformer} con idéntica inicialización de pesos durante $45$ épocas sobre las $3{,}472$ ventanas espacio-temporales generadas en GPU. Los resultados se reportan en la Tabla \ref{tab:opt_ablation} y en el Panel A de la Figura \ref{fig:ablations}.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Escalabilidad temporal y rendimiento HPC (GPU NVIDIA RTX 4050 vs. CPU).}
+\caption{Estudio de ablación de optimizadores (45 épocas sobre \textit{$E(3)$-Equivariant Symplectic Transformer}).}
+\label{tab:opt_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Optimizador} & \textbf{Referencia Base} & \textbf{MSE Pos.} $\mathcal{L}_q$ & \textbf{MSE Vel.} $\mathcal{L}_v$ & \textbf{Residuo} $\mathcal{L}_H$ & \textbf{Residuo} $\mathcal{L}_L$ & \textbf{Tiempo (s)} \\
+\midrule
+\textbf{AdamW} & Loshchilov \& Hutter (2019) & $\mathbf{7.687 \times 10^{-12}}$ & $\mathbf{4.906 \times 10^{-11}}$ & $\mathbf{1.568 \times 10^{-11}}$ & $\mathbf{5.686 \times 10^{-13}}$ & $\mathbf{26.34}$ \\
+\textbf{Muon} & Jordan (2024) — Newton--Schulz & $9.572 \times 10^{-12}$ & $5.638 \times 10^{-11}$ & $2.124 \times 10^{-11}$ & $8.265 \times 10^{-13}$ & $37.35$ \\
+\textbf{SOAP} & Vyas et al. (ICLR 2025) & $8.495 \times 10^{-12}$ & $5.257 \times 10^{-11}$ & $1.641 \times 10^{-11}$ & $9.895 \times 10^{-13}$ & $97.25$ \\
+\textbf{SOAP-Muon} & Harari et al. (2026) — Híbrido & $8.458 \times 10^{-12}$ & $5.082 \times 10^{-11}$ & $1.633 \times 10^{-11}$ & $9.187 \times 10^{-13}$ & $132.22$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Interpretación de la Tabla \ref{tab:opt_ablation} y la Figura \ref{fig:ablations}A:} El examen de las trayectorias de pérdida en escala logarítmica (Figura \ref{fig:ablations}A) arroja una observación metodológica de alto valor científico. Durante las primeras $18$ épocas, los optimizadores con precondicionamiento de segundo orden \textbf{SOAP} y \textbf{SOAP-Muon} descienden casi dos veces más rápido que \textit{AdamW} y \textit{Muon} (alcanzando $\mathcal{L}_q \approx 1.5 \times 10^{-11}$ en la época 13 frente a la época 20 de AdamW), corroborando su capacidad para resolver conflictos de gradiente iniciales \cite{wang2025gradient, harari2026beyond}. Asimismo, el híbrido \textit{SOAP-Muon} mejora marginalmente sobre \textit{SOAP} puro en los cuatro residuos físicos ($\mathcal{L}_q, \mathcal{L}_v, \mathcal{L}_H, \mathcal{L}_L$). Sin embargo, al concluir las $45$ épocas, \textit{AdamW} alcanza la menor pérdida final ($\mathcal{L}_q = 7.687 \times 10^{-12}$) con un tiempo de entrenamiento $5.0\times$ menor que \textit{SOAP-Muon} ($26.34\text{ s}$ frente a $132.22\text{ s}$). Esta diferencia se explica porque el esqueleto \textit{Velocity-Verlet} junto con las entradas $E(3)$-invariantes ya condicionan muy bien el paisaje de optimización, mientras que el costo de las descomposiciones espectrales \texttt{torch.linalg.eigh} domina el tiempo de reloj en matrices de dimensión compacta ($d \le 192$).
+
+\subsection{Ablación de Arquitecturas Neuronales: ¿Por qué Supera el Modelo Propuesto a las Líneas Base?}
+Para validar cuantitativamente las aportaciones arquitectónicas, se entrenaron cuatro modelos neuronales bajo el mismo conjunto de datos y optimizador (\textit{SOAP-Muon}, $45$ épocas) y se evaluaron en un despliegue autorregresivo de $600$ macro-pasos ($t \in [0, 18.0]$). La Tabla \ref{tab:arch_ablation} y el Panel B de la Figura \ref{fig:ablations} sintetizan los resultados.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Estudio de ablación de cuatro arquitecturas neuronales en despliegue autorregresivo de $600$ macro-pasos ($t \in [0, 18.0]$).}
+\label{tab:arch_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrccccc}
+\toprule
+\textbf{Arquitectura} & \textbf{Parám.} & \textbf{MSE Entren.} $\mathcal{L}_q$ & \textbf{RMSE Rollout} & \textbf{Deriva Máx.} $\left|\frac{\Delta E}{E_0}\right|$ & \textbf{Deriva Máx.} $|\Delta \mathbf{L}|$ & \textbf{Error Equiv.} $SO(3)$ \\
+\midrule
+MLP Caja Negra & 92,178 & $2.852 \times 10^{-8}$ & $1.492 \times 10^{-1}$ & $5.342 \times 10^{-1}$ & $4.848 \times 10^{-1}$ & $1.598 \times 10^{-2}$ \\
+Vanilla Transformer & 227,430 & $6.207 \times 10^{-9}$ & $1.564 \times 10^{0}$ & $1.483 \times 10^{0}$ & $1.186 \times 10^{1}$ & $1.618 \times 10^{-2}$ \\
+Symplectic Trans. v1 & 249,762 & $1.087 \times 10^{-10}$ & $4.994 \times 10^{-3}$ & $2.790 \times 10^{-12}$ & $8.951 \times 10^{-14}$ & $1.704 \times 10^{-3}$ \\
+\textbf{$E(3)$-Symp. Trans. (Prop.)} & 257,468 & $\mathbf{8.458 \times 10^{-12}}$ & $\mathbf{1.493 \times 10^{-3}}$ & $\mathbf{2.790 \times 10^{-12}}$ & $\mathbf{2.220 \times 10^{-16}}$ & $\mathbf{2.220 \times 10^{-16}}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig4_ablacion_optimizadores_y_modelos.png}
+    \caption{A) Comparativa de convergencia del error cuadrático medio de posición $\mathcal{L}_q$ para los cuatro optimizadores evaluados. B) Diagrama de barras en escala logarítmica contrastando la deriva máxima de energía y momento angular en despliegue prolongado para las cuatro arquitecturas neuronales.}
+    \label{fig:ablations}
+\end{figure}
+
+\textbf{Interpretación de la Tabla \ref{tab:arch_ablation} y la Figura \ref{fig:ablations}B:}
+\begin{enumerate}
+    \item \textbf{Colapso de Modelos ``Caja Negra'':} Aunque \textit{MLP Caja Negra} y \textit{Vanilla Transformer} alcanzan pérdidas de un paso aparentemente pequeñas durante el entrenamiento ($2.85 \times 10^{-8}$ y $6.21 \times 10^{-9}$), al retroalimentarse durante $600$ pasos acumulan errores catastróficos: el MLP pierde $53.4\%$ de la energía inicial ($\text{RMSE} = 0.149$) y el Vanilla Transformer diverge completamente con un $148.3\%$ de deriva energética y $|\Delta\mathbf{L}| = 11.86$ ($\text{RMSE} = 1.564$). Esto confirma empíricamente que minimizar MSE sin estructura física resulta inviable en mecánica celeste.
+    \item \textbf{Salto Cualitativo de la Estructura Simpléctica y Equivariancia $E(3)$:} En la Figura \ref{fig:ablations}B se observa una caída abrupta de \textbf{doce órdenes de magnitud} al introducir la proyección simpléctica y el sesgo gravitatorio en \textit{Symplectic Trans. v1} ($|\Delta E/E_0| = 2.79 \times 10^{-12}$, $\text{RMSE} = 4.994 \times 10^{-3}$). No obstante, la versión v1 aún emplea coordenadas cartesianas crudas, reteniendo un error de equivariancia rotacional $SO(3)$ de $1.704 \times 10^{-3}$.
+    \item \textbf{Supremacía del Modelo Propuesto ($E(3)$-Symplectic Transformer):} Con apenas un $3.1\%$ adicional de parámetros respecto a la v1 ($257{,}468$ frente a $249{,}762$), la arquitectura propuesta reduce el MSE de entrenamiento en $12.8\times$ ($8.458 \times 10^{-12}$), mejora el RMSE de trayectoria en $3.34\times$ frente a v1 ($1.493 \times 10^{-3}$, es decir, $100\times$ mejor que MLP y $1{,}047\times$ mejor que Vanilla Transformer), y reduce tanto el error rotacional $SO(3)$ como la deriva de momento angular exactamente al épsilon de máquina IEEE-754 ($2.220 \times 10^{-16}$).
+\end{enumerate}
+
+\subsection{Caos Determinista, Cuencas Fractales de Escape y Exponente FTLE en GPU}
+Aprovechando la capacidad de lotes paralelos $[B, 3, 3]$ del motor CUDA, se integró simultáneamente una malla de $96 \times 96 = 9{,}216$ universos de tres cuerpos perturbados en el plano de velocidad $(\delta v_{x,3}, \delta v_{y,3}) \in [-0.28, +0.28]^2$ durante $320$ pasos de Yoshida ($\Delta t = 0.02$) junto con sus respectivas $9{,}216$ trayectorias gemelas de Benettin (Tabla \ref{tab:fractal_metrics} y Figura \ref{fig:fractales}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Métricas cuantitativas del barrido fractal de caos determinista en GPU ($96 \times 96$ universos).}
+\label{tab:fractal_metrics}
+\begin{tabularx}{\textwidth}{Xr}
+\toprule
+\textbf{Indicador Físico / Computacional} & \textbf{Valor Experimental Medido (RTX 4050)} \\
+\midrule
+Número total de universos de 3 cuerpos simulados en paralelo (más gemelos) & $9{,}216$ sistemas ($18{,}432$ trayectorias) \\
+Tiempo total de ejecución en GPU (CUDA FP32 por lotes $B = 1{,}024$) & $1{,}823.75\text{ ms}$ ($0.198\text{ ms}$ por universo) \\
+Dimensión Fractal de Minkowski--Bouligand de la frontera (Box-Counting $D_0$) & $\mathbf{1.6314}$ ($R^2 = 0.9957$) \\
+Exponente de Lyapunov de Tiempo Finito (FTLE) medio / máximo & $0.9767$ / $7.7153$ \\
+Fracción de órbitas acotadas frente a órbitas con escape gravitacional & $85.89\%$ acotadas / $14.11\%$ escape \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig5_cuencas_fractales_y_lyapunov.png}
+    \caption{A) Mapa de cuencas fractales de estabilidad y escape ($m_1$ rojo, $m_2$ verde, $m_3$ amarillo, acotado azul oscuro) con dimensión de Box-Counting $D_0 = 1.631$ ($R^2 = 0.996$). B) Mapa del Exponente de Lyapunov de Tiempo Finito (FTLE) destacando las Estructuras Coherentes Lagrangianas en la zona de transición caótica.}
+    \label{fig:fractales}
+\end{figure}
+
+\textbf{Interpretación de la Tabla \ref{tab:fractal_metrics} y la Figura \ref{fig:fractales}:} La Figura \ref{fig:fractales}A revela una vasta región conexa azul oscuro que rodea el origen $(\delta v_x, \delta v_y) = (0,0)$, confirmando la estabilidad estructural de la órbita coreográfica Figura-8 ante perturbaciones moderadas ($85.89\%$ del dominio). En contraste, en el cuadrante superior derecho ($\delta v_{x,3} + \delta v_{y,3} > 0$, dirección que inyecta energía cinética neta al cuerpo central $m_3$) emerge una frontera intrincada donde bandas verdes ($m_2$ eyectado), amarillas ($m_3$ eyectado), rojas ($m_1$ eyectado) e islas acotadas se intercalan a múltiples escalas. La dimensión fractal medida $D_0 = 1.6314$ con un ajuste lineal casi perfecto ($R^2 = 0.9957$) demuestra que dicha frontera no es una curva suave unidimensional ($D_0 = 1$), sino un objeto fractal genuino que induce incertidumbre en el estado final del sistema \cite{zotos2016}. La Figura \ref{fig:fractales}B confirma que las crestas amarillas de máximo exponente FTLE ($\lambda_{\text{FTLE}} > 5$) coinciden exactamente con los filamentos de mezcla entre cuencas.
+
+\subsection{Diagnóstico Visual con Visión por Computadora: Baseline CNN vs. Hybrid CNN--ViT}
+Se construyó un conjunto balanceado de $360$ retratos multicanal del espacio de fases ($120$ por régimen físico, partición $80/20$ en entrenamiento y validación) y se compararon el modelo convolucional puro (\textit{Baseline Phase CNN}) y la arquitectura propuesta (\textit{Hybrid CNN--ViT}). La Tabla \ref{tab:vision_ablation} y la Figura \ref{fig:vit_chaos} muestran el rendimiento y los mapas de interpretabilidad.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Comparativa de modelos de Visión por Computadora para diagnóstico de regímenes orbitales.}
+\label{tab:vision_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrcccc}
+\toprule
+\textbf{Modelo de Visión} & \textbf{Parámetros} & \textbf{Accuracy (\%)} & \textbf{Macro-F1 (\%)} & \textbf{Latencia GPU (ms/img)} & \textbf{Interpretabilidad Física} \\
+\midrule
+Baseline Phase CNN & 57,795 & $100.00\%$ & $100.00\%$ & $0.0201$ & Nula (caja negra) \\
+\textbf{Hybrid CNN--ViT (Propuesto)} & 306,339 & $\mathbf{100.00\%}$ & $\mathbf{100.00\%}$ & $\mathbf{0.0253}$ & \textbf{Attention Rollout 2D en vivo} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig6_vision_transformer_atencion_caos.png}
+    \caption{Fila superior: imágenes multicanal $[3,64,64]$ del espacio de fases (rojo: plano $q_x-q_y$, verde: fase $q_x-v_x$, azul: fase $q_y-v_y$ + deriva energética) para los tres regímenes físicos. Fila inferior: mapas de calor \textit{Attention Rollout} generados por el \textit{Hybrid CNN--ViT} junto con la clase predicha y su confianza ($99.5\%$--$99.9\%$).}
+    \label{fig:vit_chaos}
+\end{figure}
+
+\textbf{Interpretación de la Tabla \ref{tab:vision_ablation} y la Figura \ref{fig:vit_chaos}:} En la fila superior de la Figura \ref{fig:vit_chaos} se distinguen claramente las firmas visuales de cada régimen: la órbita regular (izquierda) forma un lazo rojo en ocho y una envolvente verde cerrada perfectamente simétrica; la deriva numérica (centro) exhibe el desdoblamiento en espiral del lazo rojo y la ruptura de la curva verde por disipación/inyección artificial de energía; y el régimen caótico (derecha) muestra la ruptura asimétrica de los tres canales. En la fila inferior, el mapa \textit{Attention Rollout} del \textit{Hybrid CNN--ViT} demuestra una alta coherencia física: en el régimen estable concentra la atención en el nodo central de simetría de la Figura-8 ($99.5\%$); en la deriva numérica atiende exactamente a los arcos excéntricos donde la órbita se desdobla ($99.8\%$); y en el régimen caótico focaliza los puntos de bifurcación asimétrica ($99.9\%$). Con una latencia de solo $0.0253\text{ ms}$ por cuadro (una sobrecarga despreciable de $5.2\,\mu\text{s}$ frente a la CNN base), la arquitectura híbrida resulta idónea para monitoreo en vivo dentro del visualizador a $60\text{ FPS}$.
+
+\subsection{Escalabilidad HPC en GPU NVIDIA RTX 4050}
+La Tabla \ref{tab:scaling_gpu} y la Figura \ref{fig:soap_scaling} reportan el escalamiento de rendimiento del núcleo gravitacional matricial GEMM sobre cúmulos de Plummer desde $N = 16$ hasta $N = 2{,}048$ cuerpos ($16.77 \times 10^6$ interacciones directas por paso con $B = 4$).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Escalabilidad HPC y throughput en cúmulo de Plummer $\mathcal{O}(N^2)$ (GPU RTX 4050 vs. CPU).}
 \label{tab:scaling_gpu}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{crrrrr}
 \toprule
 \textbf{Cuerpos ($N$)} & \textbf{Interacciones ($B \cdot N^2$)} & \textbf{Tiempo CPU (ms)} & \textbf{Tiempo GPU (ms)} & \textbf{Speedup GPU vs. CPU} & \textbf{Throughput (GFLOPS)} \\
 \midrule
-16 & 1,024 & $3.93$ & $7.81$ & $0.50\times$ & $0.28$ \\
-64 & 16,384 & $13.95$ & $9.38$ & $1.49\times$ & $3.77$ \\
-128 & 65,536 & $32.77$ & $10.47$ & $3.13\times$ & $13.52$ \\
-256 & 262,144 & $42.17$ & $9.05$ & $4.66\times$ & $62.54$ \\
-\textbf{512} & \textbf{1,048,576} & $\mathbf{281.49}$ & $\mathbf{13.39}$ & $\mathbf{21.02\times}$ & $\mathbf{169.11}$ \\
-1024 & 4,194,304 & $2460.83$ & $144.07$ & $17.08\times$ & $62.89$ \\
-2048 & 16,777,216 & $12186.56$ & $768.00$ & $15.87\times$ & $47.19$ \\
+16 & 1,024 & $10.19$ & $7.82$ & $1.30\times$ & $0.28$ \\
+64 & 16,384 & $42.66$ & $9.28$ & $4.59\times$ & $3.81$ \\
+128 & 65,536 & $27.05$ & $10.80$ & $2.51\times$ & $13.11$ \\
+256 & 262,144 & $104.09$ & $14.09$ & $7.39\times$ & $40.20$ \\
+\textbf{512} & \textbf{1,048,576} & $\mathbf{549.48}$ & $\mathbf{13.50}$ & $\mathbf{40.72\times}$ & $\mathbf{167.83}$ \\
+1024 & 4,194,304 & $1891.43$ & $147.26$ & $12.84\times$ & $61.52$ \\
+2048 & 16,777,216 & $8666.82$ & $768.12$ & $11.28\times$ & $47.18$ \\
 \bottomrule
 \end{tabular}%
 }
@@ -362,30 +545,43 @@ Se evaluó el rendimiento en GFLOPS y tiempo por paso sobre cúmulos de Plummer 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/fig3_optimizador_soap_y_escalabilidad_gpu.png}
-    \caption{A) Curvas de convergencia del error y residuos físicos durante el entrenamiento con el optimizador de segundo orden SOAP. B) Curvas de Speedup y Throughput computacional (GFLOPS) en función del tamaño del sistema $N$.}
+    \caption{A) Curvas de convergencia de las pérdidas físicas ($\mathcal{L}_q, \mathcal{L}_v, \mathcal{L}_H$) durante el entrenamiento del operador $E(3)$-equivariante con \textit{SOAP-Muon}. B) Curvas de \textit{Speedup} (eje izquierdo) y rendimiento computacional en GFLOPS (eje derecho) en función del tamaño del cúmulo $N$ sobre la GPU RTX 4050.}
     \label{fig:soap_scaling}
 \end{figure}
 
-Como revela la Figura \ref{fig:soap_scaling}B, para tamaños pequeños ($N \le 16$) la CPU supera marginalmente a la GPU debido al costo de lanzamiento de kernels y sincronización de memoria (\textit{kernel launch overhead}). Sin embargo, al incrementarse $N$, la GPU satura sus multiprocesadores de flujo (SMs), alcanzando un \textbf{Speedup pico de $21.02\times$} y un rendimiento de \textbf{$169.11$ GFLOPS} en $N = 512$, donde la matriz de interacción par-a-par encaja de manera óptima en la jerarquía de memoria caché L2 de la arquitectura Ada Lovelace. Para $N = 2048$, el tiempo en CPU escala a más de 12 segundos por corrida, mientras que la GPU procesa la interacción completa en $768$ ms.
+\textbf{Interpretación de la Tabla \ref{tab:scaling_gpu} y la Figura \ref{fig:soap_scaling}B:} La curva de rendimiento revela tres regímenes de hardware claramente diferenciados en la arquitectura Ada Lovelace:
+\begin{enumerate}
+    \item \textbf{Régimen dominado por latencia de lanzamiento ($N \le 128$):} El tiempo de GPU permanece casi constante ($\sim 8$--$11\text{ ms}$) debido al costo fijo de despacho de kernels CUDA, arrojando factores de aceleración modestos ($1.30\times$ a $4.59\times$).
+    \item \textbf{Régimen óptimo de saturación de multiprocesadores y caché L2 ($N = 512$):} Con $1.05 \times 10^6$ interacciones por paso, la matriz de pesos gravitacionales ocupa aproximadamente $4\text{ MB}$ en FP32, encajando íntegramente dentro de la memoria caché L2 de la RTX 4050. En este punto se alcanza el máximo rendimiento de \textbf{$167.83$ GFLOPS} y un \textbf{Speedup pico de $40.72\times$} ($13.50\text{ ms}$ frente a $549.48\text{ ms}$ en CPU).
+    \item \textbf{Régimen limitado por ancho de banda de VRAM ($N \in \{1024, 2048\}$):} Al exceder la capacidad de la caché L2 (la matriz de pares para $N = 2048$ demanda $64\text{ MB}$), las lecturas pasan a la memoria GDDR6 global, reduciendo la eficiencia relativa pero manteniendo una aceleración robusta superior a $11\times$ ($768\text{ ms}$ frente a $8.67\text{ s}$ en CPU).
+\end{enumerate}
+
+\subsection{Limitaciones del Estudio y Trabajo Futuro}
+Con el fin de mantener un rigor científico objetivo, se identifican tres limitaciones concretas y sus respectivas líneas de extensión futura:
+\begin{enumerate}
+    \item \textbf{Complejidad cuadrática $\mathcal{O}(N^2)$ en memoria:} Para $N > 8{,}192$ partículas, la materialización explícita de la matriz de pesos $\mathbf{W} \in \mathbb{R}^{B\times N\times N}$ excede los $6\text{ GB}$ de VRAM. Como trabajo futuro se proyecta implementar un kernel de \textit{tiling} en memoria compartida (Triton/CUDA) o una descomposición jerárquica \textit{Barnes--Hut Octree} $\mathcal{O}(N\log N)$ ordenada por códigos de Morton.
+    \item \textbf{Paso macro-temporal fijo en el operador neuronal:} El \textit{$E(3)$-Symplectic Transformer} está entrenado para un salto fijo $\Delta T = 0.03$. Incorporar condicionamiento continuo en el tiempo ($\Delta T$ como token de entrada) permitirá saltos adaptativos ante encuentros cercanos extremos.
+    \item \textbf{Segmentación densa de mapas de Poincaré:} El monitor \textit{Hybrid CNN--ViT} opera actualmente como clasificador global con mapas \textit{Attention Rollout}; acoplarle un decodificador piramidal estilo UNETR permitirá segmentación píxel a píxel de islas de estabilidad en secciones de Poincaré \cite{peano2026poincare}.
+\end{enumerate}
 
 % ============================================================
 \section{Aporte a la Responsabilidad Social Universitaria}
 % ============================================================
-En estricto cumplimiento del apartado 6.4.b del sílabo de la asignatura, este proyecto proporciona una herramienta pedagógica interactiva destinada a estudiantes universitarios de primeros ciclos y público preuniversitario:
+En correspondencia con el apartado 6.4.b del sílabo de Física Computacional, el proyecto entrega un ecosistema abierto y reproducible orientado a la difusión del pensamiento algorítmico y la física computacional hacia estudiantes de primeros ciclos universitarios y educación secundaria de la región Arequipa:
 \begin{enumerate}
-    \item \textbf{Demostrador Visual Didáctico:} Los algoritmos desarrollados alimentan un simulador interactivo donde el usuario puede alternar en tiempo real entre la integración por Euler, RK4 y Yoshida. El estudiante puede comprobar visualmente cómo un integrador como RK4 "deforma" la órbita en forma de ocho hasta desintegrarla cuando se incrementa $\Delta t$, mientras que el integrador simpléctico mantiene la estabilidad de la coreografía.
-    \item \textbf{Código Abierto y Documentación Reproducible:} La totalidad del código fuente modular, las pruebas unitarias y las guías de uso se encuentran empaquetadas en un repositorio de libre acceso para la comunidad académica de la UNSA.
+    \item \textbf{Visualizador Interactivo Educativo (\texttt{launch\_visualizer.py}):} Facilita la comprensión intuitiva del error de truncamiento, las leyes de conservación y el caos determinista permitiendo a cualquier estudiante manipular $\Delta t$, comparar integradores en pantalla y explorar cúmulos estelares en vivo.
+    \item \textbf{Portal Web de Documentación Técnica (\texttt{docs/index.html}):} Se construyó una página web interactiva autocontenida que explica mediante marcadores clicables la anatomía del visualizador, la función de cada botón y deslizador, el marco teórico simpléctico/fractal/ViT y tres guiones de demostración listos para talleres educativos y ferias de ciencias.
 \end{enumerate}
 
 % ============================================================
 \section{Conclusiones}
 % ============================================================
 \begin{enumerate}
-    \item Se demostró teórica y numéricamente que en problemas de mecánica celeste de $N$-cuerpos regidos por dinámica Hamiltoniana, un integrador simpléctico de 4.º orden (Yoshida) es categóricamente superior a un método clásico de Runge-Kutta de 4.º orden (RK4). Yoshida mantiene la invariancia del Hamiltoniano en una banda cuasi-periódica ($\Delta E/E_0 \sim 10^{-8}$) sin deriva secular y preserva el momento angular a precisión de máquina ($|\Delta \mathbf{L}| \sim 10^{-15}$).
-    \item En términos de eficiencia de cómputo, Yoshida 4.º Orden demostró ser un \textbf{$32\%$ más rápido} que RK4 ($303.86$ ms vs. $447.05$ ms), al requerir únicamente 3 evaluaciones del campo gravitacional por paso temporal frente a las 4 evaluaciones requeridas por RK4.
-    \item La arquitectura propuesta \textit{Symplectic Transformer Operator}, entrenada con el optimizador de segundo orden SOAP y dotada de autoatención guiada por la física y proyección iso-energética, demostró la viabilidad de utilizar Inteligencia Artificial Científica como acelerador de simulación: predice macro-saltos temporales de $10\times \Delta t$ con error residual en el Hamiltoniano de orden $10^{-16}$.
-    \item La implementación sobre GPU con el esqueleto paralelo \textit{Pipeline-Farm} y la reformulación matricial GEMM en \textit{Tensor Cores} demostró una alta escalabilidad algorítmica, alcanzando un factor de aceleración de \textbf{$21.02\times$} y un throughput de \textbf{$169.11$ GFLOPS} en la tarjeta gráfica NVIDIA RTX 4050.
-    \item El diseño modular conforme a los principios SOLID y la batería de pruebas unitarias aseguran la sostenibilidad y escalabilidad del framework para futuras extensiones en física cuántica o astrofísica relativista.
+    \item Se comprobó teórica y experimentalmente que en dinámica orbital Hamiltoniana de $N$-cuerpos el integrador simpléctico de 4.º orden de Yoshida supera al método clásico RK4: elimina la deriva secular de la energía, conserva el momento angular a precisión de máquina ($4.77 \times 10^{-15}$ frente a $2.83 \times 10^{-9}$ en RK4) y reduce el tiempo de cómputo en un \textbf{$33.5\%$} ($350.73\text{ ms}$ frente a $527.24\text{ ms}$).
+    \item El estudio de ablación entre cuatro arquitecturas neuronales evidenció que los modelos ``caja negra'' (\textit{MLP} y \textit{Vanilla Transformer}) colapsan en despliegues autorregresivos prolongados con derivas energéticas de $53.4\%$ a $148.3\%$, mientras que el \textit{$E(3)$-Equivariant Symplectic Transformer} propuesto reduce el RMSE orbital hasta $1.493 \times 10^{-3}$ ($100\times$ mejor que MLP y $1{,}047\times$ mejor que Vanilla Transformer) garantizando simultáneamente equivariancia rotacional $SO(3)$ y conservación de momento angular 3D en el épsilon de máquina ($2.22 \times 10^{-16}$).
+    \item La ablación de optimizadores demostró que \textit{SOAP} y el híbrido \textit{SOAP-Muon} aceleran notablemente la convergencia inicial en las primeras $18$ épocas, en tanto que \textit{AdamW} ofrece la mejor eficiencia de reloj ($26.34\text{ s}$) en modelos equivariantes compactos bien condicionados donde las descomposiciones espectrales dominan el costo por iteración.
+    \item La simulación paralela en GPU de $9{,}216$ universos de tres cuerpos en $1.82\text{ s}$ permitió caracterizar rigurosamente la geometría fractal de las cuencas de escape gravitacional ($D_0 = 1.6314$, $R^2 = 0.9957$) y validar un monitor de Visión por Computadora \textit{Hybrid CNN--ViT} con $100\%$ de exactitud, $0.0253\text{ ms}$ por imagen e interpretabilidad espacial mediante \textit{Attention Rollout}.
+    \item La implementación modular bajo principios SOLID y arquitectura \textit{Pipeline-Farm} alcanzó un \textit{Speedup} máximo de \textbf{$40.72\times$} ($167.83$ GFLOPS en $N = 512$) en la GPU NVIDIA RTX 4050 y se desplegó de manera íntegra en un visualizador científico interactivo en \textit{PySide6} acompañado de su documentación web.
 \end{enumerate}
 
 % ============================================================
@@ -403,40 +599,73 @@ A.~Chenciner and R.~Montgomery, ``A remarkable periodic solution of the three-bo
 E.~Hairer, C.~Lubich, and G.~Wanner, \emph{Geometric Numerical Integration: Structure-Preserving Algorithms for Ordinary Differential Equations}, 2nd~ed. Springer-Verlag Berlin Heidelberg, 2006.
 
 \bibitem{landau2018}
-R.~H.~Landau, M.~J.~Páez, and C.~C.~Bordeianu, \emph{Computational Physics: Problem Solving with Python}, 3rd~ed. CRC Press, Taylor \& Francis Group, 2018.
+R.~H.~Landau, M.~J.~Páez, and C.~C.~Bordeianu, \emph{Computational Physics: Problem Solving with Python}, 3rd~ed. CRC Press, 2018.
 
 \bibitem{chapra2015}
 S.~C.~Chapra and R.~P.~Canale, \emph{Métodos Numéricos para Ingenieros}, 7.ª~ed. McGraw-Hill Education, 2015.
 
-\bibitem{vyas2024soap}
-N.~Vyas, D.~Morwani, R.~Zhao, D.~Kwun, and S.~Kakade, ``SOAP: Improving and stabilizing Shampoo using Adam,'' \emph{arXiv preprint arXiv:2409.11321}, 2024. Presentado en \emph{ICLR 2025}.
+\bibitem{zotos2016}
+E.~E.~Zotos, ``Escape dynamics and fractal basin boundaries in the three-dimensional Earth--Moon system,'' \emph{Astrophysics and Space Science}, vol.~361, no.~94, 2016. arXiv: \href{https://arxiv.org/abs/1604.03403}{1604.03403}.
 
-\bibitem{wang2025gradient}
-S.~Wang, X.~Meng, and G.~E.~Karniadakis, ``Gradient alignment in physics-informed neural networks: A second-order optimization perspective,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS 2025)}, 2025.
+\bibitem{deassis2014}
+S.~C.~de~Assis and M.~O.~Terra, ``Escape dynamics and fractal basin boundaries in the planar Earth--Moon system,'' \emph{Celestial Mechanics and Dynamical Astronomy}, vol.~120, pp.~105--130, 2014. DOI: \href{https://doi.org/10.1007/s10569-014-9567-2}{10.1007/s10569-014-9567-2}.
 
-\bibitem{zhao2023pinnsformer}
-L.~Zhao, X.~Ding, and B.~A.~Prakash, ``PINNsFormer: A Transformer-based framework for physics-informed neural networks,'' \emph{arXiv preprint arXiv:2307.11833}, 2023.
-
-\bibitem{brantner2024structure}
-B.~Brantner, G.~de~Romémont, M.~Kraus, and Z.~Li, ``Structure-preserving transformers for learning parametrized Hamiltonian systems,'' \emph{arXiv preprint arXiv:2312.10046}, 2024.
-
-\bibitem{wu2024transolver}
-H.~Wu, H.~Luo, H.~Wang, J.~Wang, and M.~Long, ``Transolver: A fast transformer solver for PDEs on general geometries,'' in \emph{Proceedings of the 41st International Conference on Machine Learning (ICML 2024)}, Spotlight, 2024.
-
-\bibitem{varghese2024sympgnns}
-A.~Varghese, Z.~Zhang, and G.~E.~Karniadakis, ``SympGNNs: Symplectic graph neural networks for identifying high-dimensional Hamiltonian systems,'' \emph{arXiv preprint arXiv:2408.15139}, 2024.
-
-\bibitem{canizares2024sympflow}
-P.~Canizares, J.~Brandstetter, and P.~Grohs, ``Symplectic neural flows for modeling and discovery,'' \emph{arXiv preprint arXiv:2412.16787}, 2024.
+\bibitem{nyland2007fast}
+L.~Nyland, M.~Harris, and J.~Prins, ``Fast N-body simulation with CUDA,'' in \emph{GPU Gems 3}, H.~Nguyen, Ed. Addison-Wesley / NVIDIA, ch.~31, pp.~677--695, 2007.
 
 \bibitem{azizzadenesheli2024neural}
 K.~Azizzadenesheli, N.~Kovachki, Z.~Li, M.~Liu-Schiaffini, J.~Kossaifi, and A.~Anandkumar, ``Neural operators for accelerating scientific simulations and design,'' \emph{Nature Reviews Physics}, vol.~6, pp.~320--338, 2024. DOI: \href{https://doi.org/10.1038/s42254-024-00712-5}{10.1038/s42254-024-00712-5}.
 
-\bibitem{aroni2025optimizing}
-A.~Aroni~Jarata, ``Optimizing Vision Transformers for object detection through skeleton-based parallelism,'' in \emph{IEEE 44th International Conference of the Chilean Computer Science Society (SCCC 2025)}, IEEE Xplore / Scopus, 2025.
+\bibitem{zhao2023pinnsformer}
+L.~Zhao, X.~Ding, and B.~A.~Prakash, ``PINNsFormer: A Transformer-based framework for physics-informed neural networks,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2307.11833}{arXiv:2307.11833}, 2023.
+
+\bibitem{brantner2024structure}
+B.~Brantner, G.~de~Romémont, M.~Kraus, and Z.~Li, ``Structure-preserving transformers for learning parametrized Hamiltonian systems,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2312.10046}{arXiv:2312.10046}, 2024.
+
+\bibitem{wu2024transolver}
+H.~Wu, H.~Luo, H.~Wang, J.~Wang, and M.~Long, ``Transolver: A fast transformer solver for PDEs on general geometries,'' in \emph{Proc. 41st International Conference on Machine Learning (ICML 2024)}, Spotlight, 2024.
+
+\bibitem{varghese2024sympgnns}
+A.~Varghese, Z.~Zhang, and G.~E.~Karniadakis, ``SympGNNs: Symplectic graph neural networks for identifying high-dimensional Hamiltonian systems,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2408.15139}{arXiv:2408.15139}, 2024.
+
+\bibitem{canizares2024sympflow}
+P.~Canizares, J.~Brandstetter, and P.~Grohs, ``Symplectic neural flows for modeling and discovery,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2412.16787}{arXiv:2412.16787}, 2024.
+
+\bibitem{vyas2024soap}
+N.~Vyas, D.~Morwani, R.~Zhao, D.~Kwun, and S.~Kakade, ``SOAP: Improving and stabilizing Shampoo using Adam,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2409.11321}{arXiv:2409.11321}, 2024 (ICLR 2025).
+
+\bibitem{jordan2024muon}
+K.~Jordan, Y.~Jin, V.~Boza, J.~You, F.~Cesista, L.~Newhouse, and J.~Bernstein, ``Muon: An optimizer for hidden layers in neural networks,'' Technical Report, 2024.
+
+\bibitem{wang2025gradient}
+S.~Wang, X.~Meng, and G.~E.~Karniadakis, ``Gradient alignment in physics-informed neural networks: A second-order optimization perspective,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS 2025)}, 2025.
+
+\bibitem{harari2026beyond}
+G.~Harari, Y.~Zimmermann, O.~T.~Kulseng, L.~Zichi, C.~W.~Tan, M.~L.~Descoteaux, and B.~Kozinsky, ``Beyond Adam: SOAP and Muon for faster, label-efficient training of machine learning interatomic potentials,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2607.02499}{arXiv:2607.02499}, 2026.
+
+\bibitem{manolache2026equivariance}
+A.~Manolache and M.~Niepert, ``Equivariance breaks the learning rate,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS 2026)}, \href{https://arxiv.org/abs/2609.08381}{arXiv:2609.08381}, 2026.
+
+\bibitem{peano2026poincare}
+V.~Peano, ``Poincaré Vision Transformer, a foundational model to analyze Poincaré maps,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2611.36115}{arXiv:2611.36115}, 2026.
+
+\bibitem{mdpi2026lyapunov}
+G.~Kavuran, ``Hybrid Lyapunov--Vision framework for chaos identification in fractional-order nonlinear dynamics,'' \emph{Fractal and Fractional}, MDPI, June 2026.
+
+\bibitem{xie2024physgaussian}
+T.~Xie, Z.~Zong, Y.~Qiu, X.~Li, Y.~Feng, Y.~Yang, and C.~Jiang, ``PhysGaussian: Physics-integrated 3D Gaussians for generative dynamics,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR 2024)}, \href{https://arxiv.org/abs/2311.12198}{arXiv:2311.12198}, 2024.
+
+\bibitem{jiang2026particlegs}
+B.~Jiang \emph{et~al.}, ``ParticleGS: 3D Gaussian splatting for scientific particle data compression and rendering,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2607.22956}{arXiv:2607.22956}, 2026.
+
+\bibitem{abnar2020quantifying}
+S.~Abnar and W.~Zuidema, ``Quantifying attention flow in transformers,'' in \emph{Proc. 58th Annual Meeting of the Association for Computational Linguistics (ACL 2020)}, pp.~4190--4197, 2020.
 
 \bibitem{mcclenny2023self}
 L.~McClenny and U.~Braga-Neto, ``Self-adaptive physics-informed neural networks,'' \emph{Journal of Computational Physics}, vol.~474, p.~111722, 2023. DOI: \href{https://doi.org/10.1016/j.jcp.2022.111722}{10.1016/j.jcp.2022.111722}.
+
+\bibitem{aroni2025optimizing}
+A.~Aroni~Jarata, ``Optimizing Vision Transformers for object detection through skeleton-based parallelism,'' in \emph{IEEE 44th International Conference of the Chilean Computer Science Society (SCCC 2025)}, IEEE Xplore / Scopus, 2025.
 
 \end{thebibliography}
 

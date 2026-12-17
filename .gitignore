@@ -3,9 +3,10 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# PyTorch checkpoints / model weights
+# PyTorch checkpoints / model weights (keep final trained checkpoints for out-of-the-box visualizer)
 *.pt
 *.pth
+!checkpoints/*.pt
 
 # LaTeX auxiliary files
 *.aux

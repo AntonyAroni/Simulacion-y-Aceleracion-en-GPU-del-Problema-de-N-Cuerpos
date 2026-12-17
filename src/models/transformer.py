@@ -78,6 +78,7 @@ class SymplecticTransformerOperator(nn.Module, ISurrogateModel):
         history_velocities: torch.Tensor,
         masses: torch.Tensor,
         reference_energy: torch.Tensor | None = None,
+        reference_angular_momentum: torch.Tensor | None = None,
         enforce_energy_manifold: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
@@ -109,6 +110,7 @@ class SymplecticTransformerOperator(nn.Module, ISurrogateModel):
                 pred_vel=v_pred,
                 masses=masses,
                 reference_energy=reference_energy,
+                reference_angular_momentum=reference_angular_momentum,
                 enforce_energy_manifold=enforce_energy_manifold,
             )
 
@@ -120,41 +122,49 @@ class SymplecticTransformerOperator(nn.Module, ISurrogateModel):
         history_velocities: torch.Tensor,
         masses: torch.Tensor,
         reference_energy: torch.Tensor | None = None,
+        reference_angular_momentum: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return self.forward(
             history_positions=history_positions,
             history_velocities=history_velocities,
             masses=masses,
             reference_energy=reference_energy,
+            reference_angular_momentum=reference_angular_momentum,
             enforce_energy_manifold=reference_energy is not None,
         )
 
 
 class SurrogateTransformerIntegrator(IIntegrator):
     """
-    Adaptador que permite usar el SymplecticTransformerOperator bajo el mismo contrato IIntegrator
-    que RK4 y Yoshida (Principio de Sustitución de Liskov - LSP).
-    Utiliza un integrador numérico semilla para inicializar las primeras (S-1) muestras de historia
-    y posteriormente avanza mediante saltos macro-temporales Delta_T = M * dt en una sola inferencia.
+    Adaptador universal (Principio de Sustitución de Liskov - LSP) que permite ejecutar
+    cualquier ISurrogateModel (MLP, Vanilla Transformer, Symplectic Transformer o
+    E(3)-Equivariant Symplectic Transformer) bajo el contrato IIntegrator.
     """
 
     def __init__(
         self,
-        model: SymplecticTransformerOperator,
+        model: ISurrogateModel,
         warmup_integrator: IIntegrator,
         auditor,
         macro_step_jump: int = 10,
+        custom_name: str | None = None,
+        symplectic_flag: bool = True,
     ) -> None:
         self.model = model
         self.warmup_integrator = warmup_integrator
         self.auditor = auditor
         self.macro_step_jump = macro_step_jump
+        self._custom_name = custom_name
+        self._symplectic_flag = symplectic_flag
         self.pos_buffer: list[torch.Tensor] = []
         self.vel_buffer: list[torch.Tensor] = []
         self.reference_energy: torch.Tensor | None = None
+        self.reference_angular_momentum: torch.Tensor | None = None
 
     @property
     def name(self) -> str:
+        if self._custom_name is not None:
+            return self._custom_name
         return f"Symplectic Transformer (Salto {self.macro_step_jump}x)"
 
     @property
@@ -163,13 +173,14 @@ class SurrogateTransformerIntegrator(IIntegrator):
 
     @property
     def is_symplectic(self) -> bool:
-        return True
+        return self._symplectic_flag
 
     def reset_history(self, initial_state: PhaseSpaceState) -> None:
         self.pos_buffer = [initial_state.positions.clone()]
         self.vel_buffer = [initial_state.velocities.clone()]
         inv = self.auditor.evaluate_invariants(initial_state)
         self.reference_energy = inv["total_energy"].detach()
+        self.reference_angular_momentum = inv["angular_momentum"].detach()
 
     @torch.no_grad()
     def step(self, state: PhaseSpaceState, dt: float) -> PhaseSpaceState:
@@ -177,26 +188,36 @@ class SurrogateTransformerIntegrator(IIntegrator):
         Ejecuta un salto macro-temporal completo de M * dt cuando la ventana histórica está llena.
         """
         seq_len = self.model.config.seq_history
-        if not self.pos_buffer:
+        if not self.pos_buffer or state.time == 0.0:
             self.reset_history(state)
 
-        # Llenar ventana inicial S si aún no está completa
-        current = state
-        while len(self.pos_buffer) < seq_len:
+        # Durante los primeros (seq_len - 1) macro-pasos, avanzar con el integrador semilla
+        if len(self.pos_buffer) < seq_len:
+            current = state
             for _ in range(self.macro_step_jump):
                 current = self.warmup_integrator.step(current, dt)
             self.pos_buffer.append(current.positions.clone())
             self.vel_buffer.append(current.velocities.clone())
+            return current
 
         hist_q = torch.stack(self.pos_buffer[-seq_len:], dim=1)  # [B, S, N, 3]
         hist_v = torch.stack(self.vel_buffer[-seq_len:], dim=1)  # [B, S, N, 3]
 
-        q_next, v_next = self.model.predict_macro_step(
-            history_positions=hist_q,
-            history_velocities=hist_v,
-            masses=state.masses,
-            reference_energy=self.reference_energy,
-        )
+        try:
+            q_next, v_next = self.model.predict_macro_step(
+                history_positions=hist_q,
+                history_velocities=hist_v,
+                masses=state.masses,
+                reference_energy=self.reference_energy,
+                reference_angular_momentum=self.reference_angular_momentum,
+            )
+        except TypeError:
+            q_next, v_next = self.model.predict_macro_step(
+                history_positions=hist_q,
+                history_velocities=hist_v,
+                masses=state.masses,
+                reference_energy=self.reference_energy,
+            )
 
         # Actualizar ventana deslizante con el nuevo estado macro-temporal
         self.pos_buffer.append(q_next.clone())

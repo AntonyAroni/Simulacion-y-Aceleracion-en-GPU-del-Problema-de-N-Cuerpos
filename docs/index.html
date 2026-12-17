@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentación del Visualizador Científico GPU — N-Cuerpos, Caos Fractal y ViT</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Navegación Lateral -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-badge">UNSA · EPCC · 2026-B</span>
+      <h1>Visualizador GPU de <em>N</em>-Cuerpos</h1>
+      <p>Manual Técnico, Controles y Marco Teórico</p>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Guía de Uso</div>
+      <a class="nav-link active" href="#inicio">Inicio e Instalación</a>
+      <a class="nav-link" href="#anatomia">Anatomía Interactiva</a>
+      <a class="nav-link" href="#controles">Botones, Controles y Gestos</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Fundamento Científico</div>
+      <a class="nav-link" href="#teoria-integradores">Física Simpléctica y E(3)</a>
+      <a class="nav-link" href="#teoria-fractal">Cuencas Fractales y FTLE</a>
+      <a class="nav-link" href="#teoria-vit">Visión por Computadora (ViT)</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Experimentación y Defensa</div>
+      <a class="nav-link" href="#demos">Guiones de Demostración</a>
+      <a class="nav-link" href="#resultados">Galería de Resultados</a>
+    </div>
+  </aside>
+
+  <!-- Contenido Principal -->
+  <main class="content">
+    <header class="hero" id="inicio">
+      <h2>Documentación Oficial del Visualizador Científico GPU</h2>
+      <p>
+        Plataforma interactiva de simulación gravitacional de <strong>N-cuerpos</strong> desarrollada en
+        <strong>Python, PyTorch/CUDA y PySide6</strong> bajo arquitectura modular SOLID y esqueleto paralelo
+        <em>Pipeline-Farm</em>. Integra integradores simplécticos de 4.º orden (Yoshida), operadores neuronales
+        <strong>E(3)-Equivariantes</strong>, mapas fractales de caos (FTLE) y diagnóstico en vivo mediante
+        <strong>Hybrid CNN–ViT (Attention Rollout)</strong>.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>Autores:</strong> A. Aroni · G. Colque · Y. Llampi</span>
+        <span class="chip"><strong>Curso:</strong> Física Computacional (UNSA)</span>
+        <span class="chip"><strong>GPU Validada:</strong> NVIDIA RTX 4050 (CUDA)</span>
+        <span class="chip"><strong>Interfaz:</strong> PySide6 · 60 FPS</span>
+      </div>
+    </header>
+
+    <!-- Sección 1: Arranque Rápido -->
+    <section id="arranque">
+      <h3>1. Ejecución Rápida y Requisitos</h3>
+      <p>
+        El visualizador se ejecuta directamente en el mismo proceso Python que el motor de cálculo en GPU,
+        evitando sobrecargas de comunicación entre procesos y cargando automáticamente los modelos entrenados
+        en <code>0_PROYECTO/checkpoints/</code> y la caché fractal en <code>0_PROYECTO/results/fractal_basin.npz</code>.
+      </p>
+      <pre><code># 1. (Opcional) Verificar la batería de pruebas unitarias SOLID y equivariancia SO(3)
+PYTHONPATH=0_PROYECTO python3 -m unittest discover -s 0_PROYECTO/tests -p "test_*.py" -v
+
+# 2. (Opcional) Re-entrenar modelos, recalcular mapa fractal y regenerar las 6 figuras
+PYTHONPATH=0_PROYECTO python3 0_PROYECTO/run_full_ablation_suite.py
+
+# 3. Lanzar el visualizador científico interactivo en tiempo real
+python3 0_PROYECTO/launch_visualizer.py</code></pre>
+    </section>
+
+    <!-- Sección 2: Anatomía Interactiva -->
+    <section id="anatomia">
+      <h3>2. Anatomía Interactiva de la Interfaz</h3>
+      <p>
+        Haz clic en cualquiera de los <strong>8 marcadores numerados</strong> sobre la captura real del visualizador
+        para inspeccionar qué función cumple cada componente gráfico y qué magnitud física representa.
+      </p>
+
+      <div class="anatomy-container">
+        <img src="assets/visualizer_screenshot.png" alt="Captura real del visualizador científico PySide6" />
+        <button class="hotspot" data-id="1" style="left: 22%; top: 7%;">1</button>
+        <button class="hotspot active" data-id="2" style="left: 40%; top: 44%;">2</button>
+        <button class="hotspot" data-id="3" style="left: 24%; top: 84%;">3</button>
+        <button class="hotspot" data-id="4" style="left: 55%; top: 84%;">4</button>
+        <button class="hotspot" data-id="5" style="left: 56%; top: 90%;">5</button>
+        <button class="hotspot" data-id="6" style="left: 26%; top: 95%;">6</button>
+        <button class="hotspot" data-id="7" style="left: 86%; top: 24%;">7</button>
+        <button class="hotspot" data-id="8" style="left: 86%; top: 69%;">8</button>
+      </div>
+
+      <div class="inspector-card">
+        <h4 id="inspector-title">2. Lienzo Orbital Interactivo con Gaussian Splats</h4>
+        <p id="inspector-body"></p>
+      </div>
+    </section>
+
+    <!-- Sección 3: Referencia de Botones y Controles -->
+    <section id="controles">
+      <h3>3. Referencia Completa de Controles, Botones e Interacciones</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Elemento de Interfaz</th>
+            <th>Tipo / Ubicación</th>
+            <th>Acción y Comportamiento Interno</th>
+            <th>Significado Físico / Didáctico</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Escenario</strong></td>
+            <td>ComboBox · Inferior Izq.</td>
+            <td>Alterna entre <em>Figura-8 Estable</em>, <em>3-Cuerpos Caótico</em> y <em>Cúmulo de Plummer (N=128)</em>; reinicia estados y ajusta zoom automáticamente.</td>
+            <td>Permite estudiar desde coreografías periódicas exactas hasta caos gravitacional y dinámica colectiva de cúmulos estelares.</td>
+          </tr>
+          <tr>
+            <td><strong>Integrador Primario (Cian)</strong></td>
+            <td>ComboBox · Inferior Centro</td>
+            <td>Selecciona el esquema principal renderizado con estelas sólidas luminosas: Yoshida 4, RK4, Verlet, Euler-Cromer, Euler o <code>E(3)-Symplectic Transformer</code>.</td>
+            <td>Muestra la evolución de referencia y reporta en tiempo real sus invariantes <code>|ΔE/E₀|</code> y <code>|ΔL|</code> en el HUD.</td>
+          </tr>
+          <tr>
+            <td><strong>Integrador Comparado (Rojo)</strong></td>
+            <td>ComboBox · Inferior Izq.</td>
+            <td>Superpone un segundo integrador en línea discontinua roja sobre las <em>mismas condiciones iniciales</em> (desactivable con <em>Ninguno</em>).</td>
+            <td>Evidencia visualmente la divergencia de fase y la pérdida de conservación de energía entre dos algoritmos simultáneos.</td>
+          </tr>
+          <tr>
+            <td><strong>Deslizador <code>dt</code></strong></td>
+            <td>Slider · <code>0.002</code> a <code>0.095</code></td>
+            <td>Modifica el paso de integración temporal Δt en tiempo real sin necesidad de reiniciar el programa.</td>
+            <td>Demuestra el umbral de estabilidad numérica: a Δt grandes, Euler y RK4 colapsan mientras Yoshida mantiene el toro invariante.</td>
+          </tr>
+          <tr>
+            <td><strong>Botón Pausar / Reanudar</strong></td>
+            <td>PushButton · Inferior Izq.</td>
+            <td>Detiene o reanuda el bucle de simulación (<code>QTimer</code> a 16 ms ≈ 60 FPS).</td>
+            <td>Permite congelar un instante crítico de encuentro cercano o divergencia para explicarlo ante la audiencia.</td>
+          </tr>
+          <tr>
+            <td><strong>Botón Reiniciar</strong></td>
+            <td>PushButton · Inferior Der.</td>
+            <td>Restaura <code>t = 0</code>, recalcula <code>E₀</code> y <code>L₀</code>, vacía estelas y reinicia la ventana histórica del Transformer y del monitor ViT.</td>
+            <td>Garantiza experimentos reproducibles tras variar parámetros o seleccionar semillas fractales.</td>
+          </tr>
+          <tr>
+            <td><strong>Mapa Fractal FTLE</strong></td>
+            <td>Lienzo Clickeable · Superior Der.</td>
+            <td>Convierte la coordenada del clic en una perturbación <code>(δvx, δvy)</code> aplicada al cuerpo 3 (manteniendo momento lineal total nulo <code>P = 0</code>).</td>
+            <td>Conecta el espacio de condiciones iniciales con las trayectorias reales: zonas oscuras = órbitas estables; crestas brillantes = caos y escape.</td>
+          </tr>
+          <tr>
+            <td><strong>Rueda / Arrastre en Lienzo</strong></td>
+            <td>Gestos de Ratón · Lienzo Central</td>
+            <td><strong>Rueda:</strong> zoom continuo (25–900 px/u). <strong>Clic izquierdo + arrastrar:</strong> desplazamiento libre del marco visual.</td>
+            <td>Permite inspeccionar colisiones cercanas, desviaciones milimétricas entre RK4 y Yoshida o la expansión de cúmulos.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h4>Interpretación Visual de Colores y Primitivas (Gaussian Splats)</h4>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag tag-cyan">Integrador Primario</span>
+          <h4>Splats Cian / Verde / Violeta</h4>
+          <p>
+            Cada cuerpo se dibuja como un kernel gaussiano radial suave (inspirado en <em>ParticleGS</em> y <em>PhysGaussian</em>)
+            con núcleo blanco incandescente y halo difuso que facilita seguir encuentros cercanos sin aliasing.
+          </p>
+        </div>
+        <div class="card">
+          <span class="tag tag-red">Integrador Comparado</span>
+          <h4>Estela Roja Discontinua</h4>
+          <p>
+            Representa al integrador contrastado (por defecto RK4 o Euler Explícito). Cuando se separa de la trayectoria
+            cian sólida, indica visualmente la acumulación de error de truncamiento y deriva secular.
+          </p>
+        </div>
+        <div class="card">
+          <span class="tag tag-amber">Cúmulo de Plummer (N=128)</span>
+          <h4>Mapa Térmico Cinético</h4>
+          <p>
+            En modo cúmulo estelar, cada partícula cambia dinámicamente de color desde azul frío (baja velocidad en el halo)
+            hasta naranja/amarillo brillante (alta energía cinética en el núcleo gravitacional).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 4: Marco Teórico - Integradores y E(3) -->
+    <section id="teoria-integradores">
+      <h3>4. Marco Teórico Aplicado: Simplécticos, Equivariancia E(3) y Noether 3D</h3>
+      <p>
+        El motor físico resuelve las ecuaciones canónicas de Hamilton para un sistema gravitacional de <em>N</em> cuerpos
+        suavizado mediante el parámetro de Plummer ε = 10<sup>−4</sup>:
+      </p>
+      <div class="formula-box">
+        H(q, p) = ∑<sub>i=1..N</sub> ||p<sub>i</sub>||² / (2m<sub>i</sub>) − ∑<sub>i&lt;j</sub> G m<sub>i</sub> m<sub>j</sub> / √(||q<sub>i</sub> − q<sub>j</sub>||² + ε²)
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <span class="tag tag-purple">Física Numérica del Sílabo</span>
+          <h4>¿Por qué Yoshida 4 supera a RK4 en pantalla?</h4>
+          <p>
+            Aunque RK4 tiene error local O(Δt⁵), su jacobiano discreto tiene determinante estrictamente menor a 1,
+            contrayendo artificialmente el volumen del espacio de fases y drenando energía. El integrador de
+            <strong>Yoshida de 4.º Orden (1990)</strong> compone tres subpasos simétricos <em>Leapfrog</em> usando
+            pesos BCH <code>w₁ = (2 − 2¹/³)⁻¹</code> y <code>w₀ = 1 − 2w₁</code>: preserva el Teorema de Liouville y es
+            <strong>33.5% más rápido</strong> que RK4 al requerir solo 3 evaluaciones de fuerza por paso.
+          </p>
+        </div>
+        <div class="card">
+          <span class="tag tag-green">Operador Propuesto (v2)</span>
+          <h4>E(3)-Equivariant Symplectic Transformer</h4>
+          <p>
+            Realiza macro-saltos de <strong>10× Δt</strong> combinando: (1) un esqueleto integrador Velocity-Verlet,
+            (2) bloques de autoatención alimentados únicamente con escalares <code>E(3)</code>-invariantes, y
+            (3) una <strong>proyección ortogonal 3D exacta</strong> mediante el tensor de inercia <code>I(q)</code>
+            que garantiza simultáneamente <code>P = P₀</code>, <code>L = L₀</code> (error <code>2.22×10⁻¹⁶</code>)
+            y <code>H = E₀</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 5: Marco Teórico - Caos Fractal -->
+    <section id="teoria-fractal">
+      <h3>5. Marco Teórico del Panel Fractal: Cuencas de Escape y FTLE</h3>
+      <p>
+        En el problema gravitacional de tres cuerpos, el destino a largo plazo de una órbita depende de forma
+        extremadamente sensible de las condiciones iniciales. El panel superior derecho representa una rejilla de
+        <strong>96 × 96 = 9,216 universos</strong> integrados en paralelo sobre la GPU NVIDIA RTX 4050 en <strong>1.82 segundos</strong>.
+      </p>
+      <div class="formula-box">
+        λ<sub>FTLE</sub>(z₀, T) = (1 / T) ∑<sub>k=1..K</sub> ln( ||δz(t<sub>k</sub>)|| / δ₀ ) &nbsp;&nbsp;|&nbsp;&nbsp; D₀ = − lim<sub>ε→0</sub> ln N(ε) / ln ε = 1.631 (R² = 0.996)
+      </div>
+      <ul>
+        <li><strong>Regiones Violeta / Azul Oscuro (FTLE bajo):</strong> Corresponden a la isla de estabilidad alrededor de la coreografía Figura-8 de Chenciner-Montgomery; las trayectorias permanecen acotadas (85.89% del dominio evaluado).</li>
+        <li><strong>Crestas Naranjas / Amarillas Brillantes (FTLE alto):</strong> Identifican Estructuras Coherentes Lagrangianas y la frontera fractal caótica donde pequeñas variaciones eyectan uno de los cuerpos (<em>Escape m₁, m₂ o m₃</em>).</li>
+        <li><strong>Por qué Cuencas Fractales y no Mandelbrot:</strong> A diferencia del conjunto de Mandelbrot (dinámica holomorfa puramente algebraica), las cuencas de escape de 3 cuerpos emergen directamente de las ecuaciones de Newton del sílabo de Física Computacional.</li>
+      </ul>
+    </section>
+
+    <!-- Sección 6: Marco Teórico - Visión por Computadora -->
+    <section id="teoria-vit">
+      <h3>6. Marco Teórico del Monitor Visual: Hybrid CNN–ViT y Attention Rollout</h3>
+      <p>
+        Inspirado en <em>Poincaré Vision Transformer</em> (Peano, 2026) y marcos híbridos Lyapunov–Visión (Kavuran, 2026),
+        el monitor inferior derecho convierte la dinámica temporal en un problema de <strong>Visión por Computadora</strong>.
+        Cada 0.5 s (tras acumular al menos 120 estados), el visualizador rasteriza la trayectoria mediante splatting gaussiano 2D
+        en una imagen RGB científica de <code>64 × 64</code>:
+      </p>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag tag-red">Canal R (Rojo)</span>
+          <h4>Plano Espacial (qₓ, qᵧ)</h4>
+          <p>Captura la geometría directa de la órbita (la simetría en ocho o la dispersión caótica espacial).</p>
+        </div>
+        <div class="card">
+          <span class="tag tag-green">Canal G (Verde)</span>
+          <h4>Espacio de Fases (qₓ, vₓ)</h4>
+          <p>Codifica el retrato de fase ponderado por rapidez; curvas cerradas delatan estabilidad conservativa.</p>
+        </div>
+        <div class="card">
+          <span class="tag tag-purple">Canal B (Azul)</span>
+          <h4>Fase (qᵧ, vᵧ) + Deriva</h4>
+          <p>Integra la segunda proyección de fase modulada logarítmicamente por la deriva energética <code>|ΔE/E₀|</code>.</p>
+        </div>
+      </div>
+      <p>
+        El modelo <strong>Hybrid CNN–ViT</strong> extrae filamentos locales mediante 3 bloques convolucionales
+        (<code>64×64 → 8×8 = 64 tokens</code>) y modela correlaciones globales mediante 3 capas de autoatención
+        multi-cabeza. Posteriormente aplica <strong>Attention Rollout</strong> multiplicando recursivamente las matrices
+        de atención aumentadas con la identidad (<code>0.5·Ā + 0.5·I</code>) para superponer en vivo el mapa de calor que
+        justifica su diagnóstico (<strong>100% Accuracy</strong> en validación a <strong>0.025 ms/cuadro</strong>).
+      </p>
+    </section>
+
+    <!-- Sección 7: Guiones de Demostración para Exposición Oral -->
+    <section id="demos">
+      <h3>7. Guiones de Demostración en Vivo (Exposición Oral y Docencia)</h3>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="demo1">Demo 1: Colapso Numérico (RK4/Euler vs Yoshida)</button>
+        <button class="tab-btn" data-tab="demo2">Demo 2: Clic en la Frontera Fractal</button>
+        <button class="tab-btn" data-tab="demo3">Demo 3: Cúmulo de Plummer en GPU</button>
+      </div>
+
+      <div class="tab-panel active card" id="demo1">
+        <h4>Objetivo Didáctico: Demostrar la Conservación Simpléctica en Vivo</h4>
+        <ol>
+          <li>Seleccionar escenario <strong>Figura-8 Estable</strong>, Primario: <strong>Yoshida 4.º Orden</strong> y Comparado: <strong>Euler Explícito</strong> (o <strong>RK4</strong>).</li>
+          <li>Arrastrar el deslizador <code>dt</code> progresivamente desde <code>0.015</code> hasta <code>0.055</code>.</li>
+          <li>Señalar en el HUD cómo la deriva energética roja explota (<code>|ΔE/E₀| &gt; 0.7</code>) y la órbita roja se desintegra, mientras la órbita cian de Yoshida permanece cerrada con <code>|ΔL| ~ 10⁻¹⁵</code>.</li>
+          <li>Cambiar el Primario a <strong>E(3)-Symplectic Transformer (10x)</strong> para mostrar saltos macro-temporales con conservación exacta en precisión de máquina.</li>
+        </ol>
+      </div>
+
+      <div class="tab-panel card" id="demo2">
+        <h4>Objetivo Didáctico: Sensibilidad a Condiciones Iniciales y Diagnóstico ViT</h4>
+        <ol>
+          <li>Hacer clic primero cerca del centro oscuro del <strong>Mapa Fractal FTLE</strong> (<code>δv ≈ 0</code>): observar la órbita cerrada y el diagnóstico del monitor ViT (<em>Órbita Regular / Estable</em>).</li>
+          <li>Hacer clic en la esquina superior derecha brillante (frontera caótica): observar la dispersión gravitacional y la eyección de uno de los cuerpos.</li>
+          <li>Mostrar cómo el mapa <strong>Attention Rollout</strong> resalta exactamente los cruces y bucles irregulares donde el <code>Hybrid CNN–ViT</code> detecta el régimen caótico.</li>
+        </ol>
+      </div>
+
+      <div class="tab-panel card" id="demo3">
+        <h4>Objetivo Didáctico: Paralelismo Masivo GPU (O(N²) GEMM) y Gaussian Splats</h4>
+        <ol>
+          <li>Cambiar el escenario a <strong>Cúmulo de Plummer (N = 128)</strong> con integrador primario <strong>Yoshida 4.º Orden</strong>.</li>
+          <li>Mostrar la fluidez a 60 FPS en la GPU RTX 4050 y la coloración térmica por energía cinética (núcleo amarillo/naranja caliente vs. halo azul frío).</li>
+          <li>Usar la rueda del ratón para hacer zoom sobre el núcleo del cúmulo y observar interacciones gravitacionales múltiples en tiempo real.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Sección 8: Galería de Resultados Experimentales -->
+    <section id="resultados">
+      <h3>8. Galería de Resultados Científicos (Clic para Ampliar)</h3>
+      <div class="grid-2">
+        <div class="fig-card">
+          <img class="zoomable" src="assets/fig1_orbitas_y_espacio_fases.png" alt="Figura 1: Órbitas y Espacio de Fases" />
+          <div class="caption"><strong>Figura 1.</strong> Órbita coreográfica Figura-8 y retrato en el espacio de fases (qₓ, pₓ).</div>
+        </div>
+        <div class="fig-card">
+          <img class="zoomable" src="assets/fig2_conservacion_hamiltoniano.png" alt="Figura 2: Conservación del Hamiltoniano" />
+          <div class="caption"><strong>Figura 2.</strong> Deriva relativa |ΔH/H₀| en escala logarítmica y evolución de H(t).</div>
+        </div>
+        <div class="fig-card">
+          <img class="zoomable" src="assets/fig4_ablacion_optimizadores_y_modelos.png" alt="Figura 4: Ablación de Optimizadores y Arquitecturas" />
+          <div class="caption"><strong>Figura 4.</strong> Ablación de optimizadores (AdamW, Muon, SOAP, SOAP-Muon) y conservación de Noether entre 4 arquitecturas.</div>
+        </div>
+        <div class="fig-card">
+          <img class="zoomable" src="assets/fig5_cuencas_fractales_y_lyapunov.png" alt="Figura 5: Cuencas Fractales y FTLE" />
+          <div class="caption"><strong>Figura 5.</strong> Cuencas fractales de escape (D₀ = 1.631, R² = 0.996) y mapa FTLE sobre 9,216 universos GPU.</div>
+        </div>
+        <div class="fig-card">
+          <img class="zoomable" src="assets/fig6_vision_transformer_atencion_caos.png" alt="Figura 6: Diagnóstico Visual Hybrid CNN-ViT" />
+          <div class="caption"><strong>Figura 6.</strong> Entradas multicanal del espacio de fases y mapas Attention Rollout del Hybrid CNN–ViT (99.5%–99.9%).</div>
+        </div>
+        <div class="fig-card">
+          <img class="zoomable" src="assets/fig3_optimizador_soap_y_escalabilidad_gpu.png" alt="Figura 3: Escalabilidad HPC en RTX 4050" />
+          <div class="caption"><strong>Figura 3.</strong> Convergencia física con SOAP-Muon y escalabilidad HPC en GPU (pico 40.72× y 167.83 GFLOPS en N=512).</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Trabajo de Investigación Formativa — Física Computacional (UNSA 2026-B) ·
+      Autores: Antony Aroni Jarata, Gerardo Javier Colque Flores, Yamil Yonder Llampi Hancco ·
+      Docente: Dr. Danny Giancarlo Apaza Veliz.
+    </footer>
+  </main>
+
+  <div class="modal" id="img-modal">
+    <img id="modal-img" src="" alt="Vista ampliada" />
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
