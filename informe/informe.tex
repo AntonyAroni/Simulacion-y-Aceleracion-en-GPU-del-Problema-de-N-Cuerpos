@@ -312,17 +312,32 @@ Con el propósito de proporcionar una herramienta visual directa para la sustent
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/fig7_visualizador_interactivo.png}
-    \caption{Captura real del visualizador científico interactivo en ejecución sobre la GPU NVIDIA RTX 4050 con $\Delta t = 0.055$. En el lienzo principal se contrasta la estabilidad de Yoshida 4.º orden (estelas sólidas cian/violeta, $|\Delta E/E_0| = 1.88 \times 10^{-6}$, $|\Delta\mathbf{L}| = 9.99 \times 10^{-16}$) frente a la eyección por inestabilidad numérica de Euler Explícito (línea roja discontinua, $|\Delta E/E_0| = 70.7\%$). A la derecha se aprecian el mapa fractal FTLE clickeable ($D_0 = 1.631$) y el diagnóstico en vivo del monitor \textit{Hybrid CNN--ViT} (\textit{Órbita Regular / Estable}, $98.9\%$) con su mapa \textit{Attention Rollout}.}
+    \caption{Captura real del visualizador científico interactivo en ejecución sobre la GPU NVIDIA RTX 4050 en el escenario \textit{3-Cuerpos Caótico (Perturbado)} con $\Delta t = 0.015$ ($t = 2.73$, $59.9$ FPS). En el lienzo principal se contrasta Yoshida 4.º orden (estelas sólidas cian/verde/violeta, $|\Delta E/E_0| = 5.76 \times 10^{-3}$, $|\Delta\mathbf{L}| = 7.77 \times 10^{-16}$) frente a RK4 (líneas rojas discontinuas, $|\Delta E/E_0| = 9.42 \times 10^{-2}$), junto con la gráfica deslizante (\textit{sparkline}) en vivo de $\log_{10}|\Delta E/E_0|$. A la derecha se muestran el mapa fractal de cuencas de escape con zoom real en GPU ($6.2\times$, controles \texttt{+}/\texttt{-}/\texttt{Borde}/\texttt{1x}/\texttt{Cuencas}) y el diagnóstico del monitor \textit{Hybrid CNN--ViT} (\textit{Régimen Caótico / Escape}, $99.9\%$) con su mapa \textit{Attention Rollout}.}
     \label{fig:visualizer_ui}
 \end{figure}
 
-El visualizador integra cuatro áreas funcionales complementadas por un portal web estático de documentación interactiva (\texttt{0\_PROYECTO/docs/index.html}):
+El visualizador integra cuatro áreas funcionales complementadas por un portal web estático de documentación y simulación interactiva en FP64 desplegado en GitHub Pages (\texttt{0\_PROYECTO/docs/index.html}):
 \begin{enumerate}
-    \item \textbf{Lienzo Orbital con \textit{Gaussian Splats} y HUD:} Renderiza los cuerpos mediante gradientes radiales suaves y estelas con decaimiento, admitiendo zoom con rueda del ratón, arrastre libre y telemetría instantánea de FPS, $t$, $|\Delta E/E_0|$ y $|\Delta\mathbf{L}|$.
+    \item \textbf{Lienzo Orbital con \textit{Gaussian Splats} y HUD:} Renderiza los cuerpos mediante gradientes radiales suaves y estelas con decaimiento, admitiendo zoom con rueda del ratón, arrastre libre, cámara 3D en perspectiva para Plummer, gráfica deslizante de $\log_{10}|\Delta E/E_0|$ y telemetría instantánea de FPS, $t$, $|\Delta E/E_0|$ y $|\Delta\mathbf{L}|$.
     \item \textbf{Barra de Control Experimental:} Permite conmutar entre tres escenarios (\textit{Figura-8 Estable}, \textit{3-Cuerpos Caótico} y \textit{Cúmulo de Plummer} de $N=128$ partículas con coloración térmica cinética), superponer simultáneamente cualquier par de integradores y variar el paso temporal $\Delta t \in [0.002, 0.095]$ en vivo.
-    \item \textbf{Mapa Fractal Interactivo FTLE:} Carga la caché GPU de $9{,}216$ universos y traduce cualquier clic en el plano $(\delta v_{x,3}, \delta v_{y,3})$ en una simulación orbital instantánea.
+    \item \textbf{Mapa Fractal Interactivo con Zoom GPU:} Carga la caché inicial de $9{,}216$ universos y permite alternar entre modos \textit{Cuencas} y \textit{FTLE}, hacer clic para lanzar una semilla en $(\delta v_{x,3}, \delta v_{y,3})$ y realizar zoom real (rueda del ratón o botones) recalculando la malla directamente en GPU.
     \item \textbf{Monitor Visual CNN--ViT en Vivo:} Tras acumular $120$ estados orbitales, rasteriza el retrato de fase multicanal, ejecuta inferencia en GPU con el checkpoint entrenado y superpone el mapa \textit{Attention Rollout}.
 \end{enumerate}
+
+\begin{center}
+\setlength{\fboxsep}{7pt}%
+\fbox{\parbox{0.94\textwidth}{%
+  \begin{minipage}[c]{0.76\linewidth}
+    \raggedright
+    \textbf{Acceso Web Abierto al Visualizador (GitHub Pages):} Cualquier estudiante o docente puede ejecutar el simulador interactivo en FP64 desde el navegador de escritorio o teléfono móvil sin instalación local ni costos de servidor:\\[4pt]
+    \href{https://antonyaroni.github.io/Simulacion-y-Aceleracion-en-GPU-del-Problema-de-N-Cuerpos/}{\scriptsize\texttt{https://antonyaroni.github.io/Simulacion-y-Aceleracion-}\\\scriptsize\texttt{en-GPU-del-Problema-de-N-Cuerpos/}}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.20\linewidth}
+    \centering
+    \includegraphics[height=2.35cm]{figures/qr_visualizador.png}
+  \end{minipage}%
+}}
+\end{center}
 
 \subsection{Verificación Automatizada mediante Pruebas Unitarias}
 Antes de ejecutar los experimentos definitivos, se validó la corrección matemática de todos los módulos mediante la suite \texttt{tests/test\_solid\_suite.py} (Tabla \ref{tab:unit_tests}), superando el $100\%$ de las aserciones en $3.60\text{ s}$ sobre GPU.
@@ -599,46 +614,46 @@ A.~Chenciner and R.~Montgomery, ``A remarkable periodic solution of the three-bo
 E.~Hairer, C.~Lubich, and G.~Wanner, \emph{Geometric Numerical Integration: Structure-Preserving Algorithms for Ordinary Differential Equations}, 2nd~ed. Springer-Verlag Berlin Heidelberg, 2006.
 
 \bibitem{landau2018}
-R.~H.~Landau, M.~J.~Páez, and C.~C.~Bordeianu, \emph{Computational Physics: Problem Solving with Python}, 3rd~ed. CRC Press, 2018.
+R.~H.~Landau, M.~J.~Páez, and C.~C.~Bordeianu, \emph{Computational Physics: Problem Solving with Python}, 3rd~ed. Wiley-VCH, 2015.
 
 \bibitem{chapra2015}
 S.~C.~Chapra and R.~P.~Canale, \emph{Métodos Numéricos para Ingenieros}, 7.ª~ed. McGraw-Hill Education, 2015.
 
 \bibitem{zotos2016}
-E.~E.~Zotos, ``Escape dynamics and fractal basin boundaries in the three-dimensional Earth--Moon system,'' \emph{Astrophysics and Space Science}, vol.~361, no.~94, 2016. arXiv: \href{https://arxiv.org/abs/1604.03403}{1604.03403}.
+E.~E.~Zotos, ``Escape dynamics and fractal basins boundaries in the three-dimensional Earth--Moon system,'' \emph{Astrophysics and Space Science}, vol.~361, no.~3, art.~94, 2016. DOI: \href{https://doi.org/10.1007/s10509-016-2683-6}{10.1007/s10509-016-2683-6}; arXiv: \href{https://arxiv.org/abs/1604.03403}{1604.03403}.
 
 \bibitem{deassis2014}
-S.~C.~de~Assis and M.~O.~Terra, ``Escape dynamics and fractal basin boundaries in the planar Earth--Moon system,'' \emph{Celestial Mechanics and Dynamical Astronomy}, vol.~120, pp.~105--130, 2014. DOI: \href{https://doi.org/10.1007/s10569-014-9567-2}{10.1007/s10569-014-9567-2}.
+S.~C.~de~Assis and M.~O.~Terra, ``Escape dynamics and fractal basin boundaries in the planar Earth--Moon system,'' \emph{Celestial Mechanics and Dynamical Astronomy}, vol.~120, no.~2, pp.~105--130, 2014. DOI: \href{https://doi.org/10.1007/s10569-014-9567-2}{10.1007/s10569-014-9567-2}.
 
 \bibitem{nyland2007fast}
 L.~Nyland, M.~Harris, and J.~Prins, ``Fast N-body simulation with CUDA,'' in \emph{GPU Gems 3}, H.~Nguyen, Ed. Addison-Wesley / NVIDIA, ch.~31, pp.~677--695, 2007.
 
 \bibitem{azizzadenesheli2024neural}
-K.~Azizzadenesheli, N.~Kovachki, Z.~Li, M.~Liu-Schiaffini, J.~Kossaifi, and A.~Anandkumar, ``Neural operators for accelerating scientific simulations and design,'' \emph{Nature Reviews Physics}, vol.~6, pp.~320--338, 2024. DOI: \href{https://doi.org/10.1038/s42254-024-00712-5}{10.1038/s42254-024-00712-5}.
+K.~Azizzadenesheli, N.~Kovachki, Z.~Li, M.~Liu-Schiaffini, J.~Kossaifi, and A.~Anandkumar, ``Neural operators for accelerating scientific simulations and design,'' \emph{Nature Reviews Physics}, vol.~6, no.~5, pp.~320--328, 2024. DOI: \href{https://doi.org/10.1038/s42254-024-00712-5}{10.1038/s42254-024-00712-5}.
 
 \bibitem{zhao2023pinnsformer}
-L.~Zhao, X.~Ding, and B.~A.~Prakash, ``PINNsFormer: A Transformer-based framework for physics-informed neural networks,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2307.11833}{arXiv:2307.11833}, 2023.
+Z.~Zhao, X.~Ding, and B.~A.~Prakash, ``PINNsFormer: A Transformer-based framework for physics-informed neural networks,'' in \emph{Proc. 12th International Conference on Learning Representations (ICLR 2024)}, \href{https://arxiv.org/abs/2307.11833}{arXiv:2307.11833}, 2024.
 
 \bibitem{brantner2024structure}
-B.~Brantner, G.~de~Romémont, M.~Kraus, and Z.~Li, ``Structure-preserving transformers for learning parametrized Hamiltonian systems,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2312.10046}{arXiv:2312.10046}, 2024.
+B.~Brantner, G.~de~Romemont, M.~Kraus, and Z.~Li, ``Volume-preserving transformers for learning time series data with structure,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2312.11166}{arXiv:2312.11166}, 2023.
 
 \bibitem{wu2024transolver}
-H.~Wu, H.~Luo, H.~Wang, J.~Wang, and M.~Long, ``Transolver: A fast transformer solver for PDEs on general geometries,'' in \emph{Proc. 41st International Conference on Machine Learning (ICML 2024)}, Spotlight, 2024.
+H.~Wu, H.~Luo, H.~Wang, J.~Wang, and M.~Long, ``Transolver: A fast transformer solver for PDEs on general geometries,'' in \emph{Proc. 41st International Conference on Machine Learning (ICML 2024)}, \href{https://arxiv.org/abs/2402.02366}{arXiv:2402.02366}, 2024.
 
 \bibitem{varghese2024sympgnns}
-A.~Varghese, Z.~Zhang, and G.~E.~Karniadakis, ``SympGNNs: Symplectic graph neural networks for identifying high-dimensional Hamiltonian systems,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2408.15139}{arXiv:2408.15139}, 2024.
+A.~J.~Varghese, Z.~Zhang, and G.~E.~Karniadakis, ``SympGNNs: Symplectic graph neural networks for identifying high-dimensional Hamiltonian systems and node classification,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2408.16698}{arXiv:2408.16698}, 2024.
 
 \bibitem{canizares2024sympflow}
-P.~Canizares, J.~Brandstetter, and P.~Grohs, ``Symplectic neural flows for modeling and discovery,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2412.16787}{arXiv:2412.16787}, 2024.
+P.~Canizares, D.~Murari, C.-B.~Schönlieb, F.~Sherry, and Z.~Shumaylov, ``Symplectic neural flows for modeling and discovery,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2412.16787}{arXiv:2412.16787}, 2024.
 
 \bibitem{vyas2024soap}
-N.~Vyas, D.~Morwani, R.~Zhao, D.~Kwun, and S.~Kakade, ``SOAP: Improving and stabilizing Shampoo using Adam,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2409.11321}{arXiv:2409.11321}, 2024 (ICLR 2025).
+N.~Vyas, D.~Morwani, R.~Zhao, M.~Kwun, I.~Shapira, D.~Brandfonbrener, L.~Janson, and S.~Kakade, ``SOAP: Improving and stabilizing Shampoo using Adam,'' in \emph{Proc. 13th International Conference on Learning Representations (ICLR 2025)}, \href{https://arxiv.org/abs/2409.11321}{arXiv:2409.11321}, 2025.
 
 \bibitem{jordan2024muon}
 K.~Jordan, Y.~Jin, V.~Boza, J.~You, F.~Cesista, L.~Newhouse, and J.~Bernstein, ``Muon: An optimizer for hidden layers in neural networks,'' Technical Report, 2024.
 
 \bibitem{wang2025gradient}
-S.~Wang, X.~Meng, and G.~E.~Karniadakis, ``Gradient alignment in physics-informed neural networks: A second-order optimization perspective,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS 2025)}, 2025.
+S.~Wang, A.~K.~Bhartari, B.~Li, and P.~Perdikaris, ``Gradient alignment in physics-informed neural networks: A second-order optimization perspective,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS 2025)}, \href{https://arxiv.org/abs/2502.00604}{arXiv:2502.00604}, 2025.
 
 \bibitem{harari2026beyond}
 G.~Harari, Y.~Zimmermann, O.~T.~Kulseng, L.~Zichi, C.~W.~Tan, M.~L.~Descoteaux, and B.~Kozinsky, ``Beyond Adam: SOAP and Muon for faster, label-efficient training of machine learning interatomic potentials,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2607.02499}{arXiv:2607.02499}, 2026.
@@ -650,22 +665,22 @@ A.~Manolache and M.~Niepert, ``Equivariance breaks the learning rate,'' in \emph
 V.~Peano, ``Poincaré Vision Transformer, a foundational model to analyze Poincaré maps,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2611.36115}{arXiv:2611.36115}, 2026.
 
 \bibitem{mdpi2026lyapunov}
-G.~Kavuran, ``Hybrid Lyapunov--Vision framework for chaos identification in fractional-order nonlinear dynamics,'' \emph{Fractal and Fractional}, MDPI, June 2026.
+G.~Kavuran, ``Hybrid Lyapunov--Vision framework for chaos identification in fractional-order nonlinear dynamics,'' \emph{Fractal and Fractional}, vol.~10, no.~6, p.~386, June 2026. DOI: \href{https://doi.org/10.3390/fractalfract10060386}{10.3390/fractalfract10060386}.
 
 \bibitem{xie2024physgaussian}
 T.~Xie, Z.~Zong, Y.~Qiu, X.~Li, Y.~Feng, Y.~Yang, and C.~Jiang, ``PhysGaussian: Physics-integrated 3D Gaussians for generative dynamics,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR 2024)}, \href{https://arxiv.org/abs/2311.12198}{arXiv:2311.12198}, 2024.
 
 \bibitem{jiang2026particlegs}
-B.~Jiang \emph{et~al.}, ``ParticleGS: 3D Gaussian splatting for scientific particle data compression and rendering,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2607.22956}{arXiv:2607.22956}, 2026.
+B.~Jiang, Y.~Liu, T.~Yang, S.~Di, and S.~Jin, ``3D Gaussian splatting for scientific particle data compression and rendering,'' \emph{arXiv preprint} \href{https://arxiv.org/abs/2607.22956}{arXiv:2607.22956}, 2026.
 
 \bibitem{abnar2020quantifying}
-S.~Abnar and W.~Zuidema, ``Quantifying attention flow in transformers,'' in \emph{Proc. 58th Annual Meeting of the Association for Computational Linguistics (ACL 2020)}, pp.~4190--4197, 2020.
+S.~Abnar and W.~Zuidema, ``Quantifying attention flow in transformers,'' in \emph{Proc. 58th Annual Meeting of the Association for Computational Linguistics (ACL 2020)}, pp.~4190--4197, 2020. DOI: \href{https://doi.org/10.18653/v1/2020.acl-main.385}{10.18653/v1/2020.acl-main.385}.
 
 \bibitem{mcclenny2023self}
-L.~McClenny and U.~Braga-Neto, ``Self-adaptive physics-informed neural networks,'' \emph{Journal of Computational Physics}, vol.~474, p.~111722, 2023. DOI: \href{https://doi.org/10.1016/j.jcp.2022.111722}{10.1016/j.jcp.2022.111722}.
+L.~D.~McClenny and U.~M.~Braga-Neto, ``Self-adaptive physics-informed neural networks,'' \emph{Journal of Computational Physics}, vol.~474, p.~111722, 2023. DOI: \href{https://doi.org/10.1016/j.jcp.2022.111722}{10.1016/j.jcp.2022.111722}.
 
 \bibitem{aroni2025optimizing}
-A.~Aroni~Jarata, ``Optimizing Vision Transformers for object detection through skeleton-based parallelism,'' in \emph{IEEE 44th International Conference of the Chilean Computer Science Society (SCCC 2025)}, IEEE Xplore / Scopus, 2025.
+A.~Aroni~Jarata, ``Enhancing object detection accuracy in Vision Transformers through architectural optimization and structured parallelism,'' in \emph{Proc. 2025 44th International Conference of the Chilean Computer Science Society (SCCC)}, pp.~1--5, Oct. 2025. DOI: \href{https://doi.org/10.1109/SCCC67219.2025.11420732}{10.1109/SCCC67219.2025.11420732}.
 
 \end{thebibliography}
 

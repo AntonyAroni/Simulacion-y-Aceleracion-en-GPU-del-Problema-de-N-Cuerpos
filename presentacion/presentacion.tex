@@ -577,20 +577,26 @@
       \fcolorbox{softborder}{black}{\includegraphics[width=0.98\linewidth]{figures/fig7_visualizador_interactivo.png}}
     \end{column}
     \begin{column}{0.37\textwidth}
-      \card[softbg]{unsanavy}{0.95\textwidth}{%
-        {\scriptsize\bfseries\color{unsanavy} Guion de 3 pruebas en vivo}\\[3pt]
-        \begin{enumerate}\setlength\itemsep{5pt}\scriptsize
+      \card[softbg]{unsanavy}{\linewidth}{%
+        {\scriptsize\bfseries\color{unsanavy} Guion de 3 pruebas en vivo}\\[2pt]
+        \begin{enumerate}\setlength\itemsep{2.5pt}\scriptsize
           \item \textbf{Estabilidad ($\Delta t$):} comparar RK4 vs.\ Yoshida~4 en \emph{split-screen} y observar la gráfica deslizante (\emph{sparkline}) de $\log_{10}|\Delta E/E_0|$.
           \item \textbf{Zoom fractal real en GPU:} pulsar \texttt{Borde}, alternar \texttt{Cuencas}/\texttt{FTLE} y ampliar con la rueda o \texttt{+} para revelar autosimilitud.
           \item \textbf{Plummer 3D ($N=128$):} activar \texttt{Auto-rotar 3D} con \emph{Gaussian Splats} y monitor \texttt{CNN--ViT}.
         \end{enumerate}
       }
 
-      \vspace{0.22cm}
-      \card[softteal]{unsateal}{0.95\textwidth}{%
-        {\scriptsize\bfseries\color{unsateal} Acceso Web Abierto (\$0 costo)}\\[2pt]
-        {\scriptsize Simulador FP64 en navegador (GitHub Pages) para los compañeros en clase y móvil:\\[2pt]
-        \href{https://antonyaroni.github.io/Simulacion-y-Aceleracion-en-GPU-del-Problema-de-N-Cuerpos/simulador.html}{\texttt{antonyaroni.github.io/\dots/simulador}}}
+      \vspace{0.10cm}
+      \card[softteal]{unsateal}{\linewidth}{%
+        \begin{minipage}[c]{0.60\linewidth}
+          {\scriptsize\bfseries\color{unsateal} Acceso Web (\$0 costo)}\\[2pt]
+          {\fontsize{6.3}{7.8}\selectfont Escanea el QR para abrir el simulador FP64 y la documentación en tu móvil o PC:\\[3pt]
+          \href{https://antonyaroni.github.io/Simulacion-y-Aceleracion-en-GPU-del-Problema-de-N-Cuerpos/}{\texttt{antonyaroni.github.io/\dots}}}
+        \end{minipage}\hfill
+        \begin{minipage}[c]{0.38\linewidth}
+          \centering
+          \includegraphics[width=\linewidth]{figures/qr_visualizador.png}
+        \end{minipage}%
       }
     \end{column}
   \end{columns}
@@ -628,14 +634,14 @@
           {[1]} H.~Yoshida (1990). \emph{Higher order symplectic integrators}. Phys.\ Lett.\ A.\par
           {[2]} A.~Chenciner \& R.~Montgomery (2000). \emph{Periodic 3-body solution}. Ann.\ Math.\par
           {[3]} E.~Hairer et al.\ (2006). \emph{Geometric Numerical Integration}. Springer.\par
-          {[4]} E.~E.~Zotos (2016). \emph{Fractal basin boundaries}. Astrophys.\ Space Sci.\par
-          {[5]} L.~McClenny \& U.~Braga-Neto (2023). \emph{Self-adaptive PINNs}. J.\ Comput.\ Phys.\par
-          {[6]} N.~Vyas et al.\ (2024/ICLR 2025). \emph{SOAP: Improving Shampoo with Adam}.\par
-          {[7]} A.~Aroni~Jarata (2025). \emph{Optimizing ViTs via skeleton parallelism}. IEEE SCCC.\par
+          {[4]} E.~E.~Zotos (2016). \emph{Escape dynamics and fractal basins boundaries}. Astrophys.\ Space Sci.\par
+          {[5]} L.~D.~McClenny \& U.~M.~Braga-Neto (2023). \emph{Self-adaptive PINNs}. J.\ Comput.\ Phys.\par
+          {[6]} N.~Vyas et al.\ (2025). \emph{SOAP: Improving and stabilizing Shampoo using Adam}. ICLR.\par
+          {[7]} A.~Aroni~Jarata (2025). \emph{Enhancing Object Detection Accuracy in Vision Transformers\dots} IEEE SCCC.\par
           {[8]} G.~Harari et al.\ (2026). \emph{Beyond Adam: SOAP and Muon}. arXiv:2607.02499.\par
           {[9]} V.~Peano (2026). \emph{Poincaré Vision Transformer}. arXiv:2611.36115.\par
-          {[10]} G.~Kavuran (2026). \emph{Hybrid Lyapunov--Vision}. Fractal and Fractional.\par
-          {[11]} B.~Jiang et al.\ (2026). \emph{ParticleGS: 3D Gaussian splatting}. arXiv:2607.22956.\par
+          {[10]} G.~Kavuran (2026). \emph{Hybrid Lyapunov--Vision framework}. Fractal and Fractional.\par
+          {[11]} B.~Jiang et al.\ (2026). \emph{3D Gaussian splatting for scientific particle data}. arXiv:2607.22956.\par
         }
       }
 
