@@ -356,32 +356,122 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
 
 
 class FractalBasinWidget(QtWidgets.QLabel):
-    """Widget interactivo que muestra el Mapa Fractal de Cuencas / FTLE y emite (dvx, dvy) al hacer clic."""
+    """
+    Widget interactivo que muestra el Mapa Fractal de Cuencas / FTLE con zoom real en GPU:
+      - Clic izquierdo: emite (dvx, dvy) para lanzar esa condición inicial.
+      - Rueda del ratón: emite (factor, wx, wy) para hacer zoom in/out centrado en el cursor.
+    """
 
     point_selected = QtCore.Signal(float, float)
+    zoom_requested = QtCore.Signal(float, float, float)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setFixedSize(260, 260)
+        self.setFixedSize(260, 230)
         self.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         self.setStyleSheet("border: 1px solid #334155; background-color: #0b132b;")
+        self.center_x = 0.0
+        self.center_y = 0.0
         self.dv_range = 0.28
+        self.marker_x = 0.0
+        self.marker_y = 0.0
+        self._base_pixmap: QtGui.QPixmap | None = None
         self.setCursor(QtCore.Qt.CursorShape.CrossCursor)
 
-    def set_basin_image(self, ftle_map: np.ndarray, dv_range: float) -> None:
+    @staticmethod
+    def _colorize_basins(escape_body: np.ndarray, escape_time: np.ndarray, max_time: float) -> np.ndarray:
+        """Colorea cuencas de escape (m1 rojo, m2 verde, m3 amarillo, acotado índigo) sombreadas por tiempo."""
+        h, w = escape_body.shape
+        rgb = np.zeros((h, w, 3), dtype=np.uint8)
+        t_norm = np.clip(escape_time / max(max_time, 1e-6), 0.0, 1.0)
+        shade = 0.42 + 0.58 * (1.0 - np.log1p(t_norm * 10.0) / np.log(11.0))
+
+        m0 = escape_body == 0
+        m1 = escape_body == 1
+        m2 = escape_body == 2
+        m3 = escape_body == 3
+
+        rgb[m0] = [14, 24, 58]
+        rgb[m1, 0] = np.clip(239 * shade[m1] + 16, 0, 255).astype(np.uint8)
+        rgb[m1, 1] = np.clip(68 * shade[m1], 0, 255).astype(np.uint8)
+        rgb[m1, 2] = np.clip(68 * shade[m1], 0, 255).astype(np.uint8)
+
+        rgb[m2, 0] = np.clip(34 * shade[m2], 0, 255).astype(np.uint8)
+        rgb[m2, 1] = np.clip(197 * shade[m2] + 35, 0, 255).astype(np.uint8)
+        rgb[m2, 2] = np.clip(94 * shade[m2] + 18, 0, 255).astype(np.uint8)
+
+        rgb[m3, 0] = np.clip(250 * shade[m3] + 5, 0, 255).astype(np.uint8)
+        rgb[m3, 1] = np.clip(204 * shade[m3] + 18, 0, 255).astype(np.uint8)
+        rgb[m3, 2] = np.clip(21 * shade[m3] + 12, 0, 255).astype(np.uint8)
+        return np.flipud(rgb)
+
+    def set_fractal_data(
+        self,
+        ftle_map: np.ndarray,
+        escape_body_map: np.ndarray | None,
+        escape_time_map: np.ndarray | None,
+        center_x: float,
+        center_y: float,
+        dv_range: float,
+        mode: str = "basins",
+    ) -> None:
+        self.center_x = center_x
+        self.center_y = center_y
         self.dv_range = dv_range
-        f_min, f_max = float(np.percentile(ftle_map, 2)), float(np.percentile(ftle_map, 98))
-        norm = (ftle_map - f_min) / (f_max - f_min + 1e-8)
-        rgb = _apply_colormap_inferno(np.flipud(norm))
+
+        if mode == "basins" and escape_body_map is not None and escape_time_map is not None:
+            rgb = self._colorize_basins(escape_body_map, escape_time_map, float(np.max(escape_time_map)))
+        else:
+            f_min, f_max = float(np.percentile(ftle_map, 2)), float(np.percentile(ftle_map, 98))
+            norm = (ftle_map - f_min) / (f_max - f_min + 1e-8)
+            rgb = _apply_colormap_inferno(np.flipud(norm))
+
         qimg = _numpy_rgb_to_qimage(rgb)
-        self.setPixmap(QtGui.QPixmap.fromImage(qimg).scaled(self.size(), QtCore.Qt.AspectRatioMode.KeepAspectRatio))
+        self._base_pixmap = QtGui.QPixmap.fromImage(qimg).scaled(
+            self.size(),
+            QtCore.Qt.AspectRatioMode.IgnoreAspectRatio,
+            QtCore.Qt.TransformationMode.FastTransformation,
+        )
+        self._redraw_with_marker()
+
+    def set_marker(self, dvx: float, dvy: float) -> None:
+        self.marker_x = dvx
+        self.marker_y = dvy
+        self._redraw_with_marker()
+
+    def _redraw_with_marker(self) -> None:
+        if self._base_pixmap is None:
+            return
+        pm = self._base_pixmap.copy()
+        nx = (self.marker_x - (self.center_x - self.dv_range)) / (2.0 * self.dv_range)
+        ny = (self.marker_y - (self.center_y - self.dv_range)) / (2.0 * self.dv_range)
+        if 0.0 <= nx <= 1.0 and 0.0 <= ny <= 1.0:
+            painter = QtGui.QPainter(pm)
+            painter.setPen(QtGui.QPen(QtGui.QColor(0, 229, 255), 1.5))
+            cx = int(nx * (pm.width() - 1))
+            cy = int((1.0 - ny) * (pm.height() - 1))
+            painter.drawLine(cx - 7, cy, cx + 7, cy)
+            painter.drawLine(cx, cy - 7, cx, cy + 7)
+            painter.drawEllipse(QtCore.QPoint(cx, cy), 4, 4)
+            painter.end()
+        self.setPixmap(pm)
+
+    def _pixel_to_world(self, pos: QtCore.QPointF) -> Tuple[float, float]:
+        nx = float(np.clip(pos.x() / max(self.width(), 1), 0.0, 1.0))
+        ny = float(np.clip(1.0 - (pos.y() / max(self.height(), 1)), 0.0, 1.0))
+        dvx = self.center_x + (nx * 2.0 - 1.0) * self.dv_range
+        dvy = self.center_y + (ny * 2.0 - 1.0) * self.dv_range
+        return dvx, dvy
 
     def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
-        px = event.position().x() / max(self.width(), 1)
-        py = 1.0 - (event.position().y() / max(self.height(), 1))
-        dvx = (px * 2.0 - 1.0) * self.dv_range
-        dvy = (py * 2.0 - 1.0) * self.dv_range
-        self.point_selected.emit(float(dvx), float(dvy))
+        if event.button() == QtCore.Qt.MouseButton.LeftButton:
+            dvx, dvy = self._pixel_to_world(event.position())
+            self.point_selected.emit(dvx, dvy)
+
+    def wheelEvent(self, event: QtGui.QWheelEvent) -> None:
+        wx, wy = self._pixel_to_world(event.position())
+        factor = 0.5 if event.angleDelta().y() > 0 else 2.0
+        self.zoom_requested.emit(factor, wx, wy)
 
 
 class NBodyVisualizerWindow(QtWidgets.QMainWindow):
@@ -520,20 +610,46 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         # Panel derecho: Mapa Fractal Interactivo + Monitor Visual Hybrid CNN-ViT
         right_col = QtWidgets.QVBoxLayout()
 
-        fractal_box = QtWidgets.QGroupBox("Mapa Fractal FTLE (Clic para elegir órbita)")
+        fractal_box = QtWidgets.QGroupBox("Fractal 3 Cuerpos (Zoom GPU)")
         f_lay = QtWidgets.QVBoxLayout(fractal_box)
         self.fractal_widget = FractalBasinWidget()
         self.fractal_widget.point_selected.connect(self._on_fractal_clicked)
-        self.lbl_fractal_info = QtWidgets.QLabel("Dimensión Fractal D0: -- | Clic en el mapa")
+        self.fractal_widget.zoom_requested.connect(self._on_fractal_zoom_wheel)
+
+        f_btn_row = QtWidgets.QHBoxLayout()
+        f_btn_row.setSpacing(4)
+        self.btn_f_in = QtWidgets.QPushButton("+")
+        self.btn_f_in.setToolTip("Acercar y recalcular en GPU")
+        self.btn_f_in.clicked.connect(lambda: self._zoom_fractal(0.45))
+        self.btn_f_out = QtWidgets.QPushButton("−")
+        self.btn_f_out.setToolTip("Alejar fractal")
+        self.btn_f_out.clicked.connect(lambda: self._zoom_fractal(2.2))
+        self.btn_f_edge = QtWidgets.QPushButton("Borde")
+        self.btn_f_edge.setToolTip("Ir al borde fractal autosimilar")
+        self.btn_f_edge.clicked.connect(self._go_fractal_edge)
+        self.btn_f_reset = QtWidgets.QPushButton("1×")
+        self.btn_f_reset.setToolTip("Restaurar vista 1×")
+        self.btn_f_reset.clicked.connect(self._reset_fractal_view)
+        self.btn_f_mode = QtWidgets.QPushButton("Cuencas")
+        self.btn_f_mode.setToolTip("Alternar Cuencas RGB / FTLE")
+        self.btn_f_mode.clicked.connect(self._toggle_fractal_mode)
+
+        for b in (self.btn_f_in, self.btn_f_out, self.btn_f_edge, self.btn_f_reset, self.btn_f_mode):
+            b.setStyleSheet("padding: 3px 6px; font-size: 11px;")
+            f_btn_row.addWidget(b)
+
+        self.lbl_fractal_info = QtWidgets.QLabel("Zoom 1.0× | D0 = -- | Rueda = zoom")
         self.lbl_fractal_info.setWordWrap(True)
+        self.lbl_fractal_info.setStyleSheet("font-size: 11px; color: #94a3b8;")
         f_lay.addWidget(self.fractal_widget, alignment=QtCore.Qt.AlignmentFlag.AlignCenter)
+        f_lay.addLayout(f_btn_row)
         f_lay.addWidget(self.lbl_fractal_info)
         right_col.addWidget(fractal_box)
 
         vit_box = QtWidgets.QGroupBox("Monitor Visual CNN–ViT (Rollout)")
         v_lay = QtWidgets.QVBoxLayout(vit_box)
         self.lbl_vit_img = QtWidgets.QLabel("Esperando ventana orbital...")
-        self.lbl_vit_img.setFixedSize(260, 220)
+        self.lbl_vit_img.setFixedSize(260, 200)
         self.lbl_vit_img.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         self.lbl_vit_img.setStyleSheet("border: 1px solid #334155; background-color: #0b132b;")
         self.lbl_vit_diag = QtWidgets.QLabel("Diagnóstico ViT: Recolectando trayectoria...")
@@ -545,27 +661,114 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         main_layout.addLayout(right_col, stretch=1)
 
     def _load_or_compute_fractal(self) -> None:
+        self.fractal_mode = "basins"
+        self.f_base_range = 0.28
+        self.f_center_x = 0.0
+        self.f_center_y = 0.0
+        self.f_range = 0.28
+        self._last_f_data = None
+
         cache_path = self.project_root / "results" / "fractal_basin.npz"
         if cache_path.exists():
             data = np.load(cache_path)
             ftle = data["ftle_map"]
-            dv_range = float(data["dv_range"])
+            esc_body = data["escape_body_map"] if "escape_body_map" in data else None
+            esc_time = data["escape_time_map"] if "escape_time_map" in data else None
+            self.f_base_range = float(data["dv_range"])
+            self.f_range = self.f_base_range
             d0 = float(data["d0"])
-            self.fractal_widget.set_basin_image(ftle, dv_range)
-            self.lbl_fractal_info.setText(f"Dimensión Fractal D0 = {d0:.3f} | Clic en cualquier píxel para simular")
+            self._last_f_data = (ftle, esc_body, esc_time, d0)
+            self.fractal_widget.set_fractal_data(ftle, esc_body, esc_time, 0.0, 0.0, self.f_range, self.fractal_mode)
+            self.lbl_fractal_info.setText(f"Zoom 1.0× | D0 = {d0:.3f} | Rueda/+ recalcula en GPU")
         else:
-            res = ChaosFractalAnalyzer.compute_fractal_stability_basin(
-                Yoshida4Integrator(self.kernel), grid_size=48, num_steps=200, device=self.device
+            self._recompute_fractal_gpu()
+
+    def _recompute_fractal_gpu(self) -> None:
+        zoom = self.f_base_range / max(self.f_range, 1e-6)
+        zoom_str = f"{int(round(zoom))}×" if zoom >= 100 else f"{zoom:.1f}×"
+        steps = min(540, int(round(280 + 44 * np.log2(max(1.0, zoom)))))
+        self.lbl_fractal_info.setText(f"Recalculando en GPU ({zoom_str}, {steps} pasos)...")
+        QtWidgets.QApplication.processEvents()
+
+        res = ChaosFractalAnalyzer.compute_fractal_stability_basin(
+            integrator=Yoshida4Integrator(self.kernel),
+            grid_size=72,
+            dv_range=self.f_range,
+            center_x=self.f_center_x,
+            center_y=self.f_center_y,
+            dt=0.02,
+            num_steps=steps,
+            escape_radius=3.2,
+            chunk_size=1024,
+            device=self.device,
+            dtype=torch.float32,
+        )
+        self._last_f_data = (res.ftle_map, res.escape_body_map, res.escape_time_map, res.fractal_dimension_d0)
+        self.fractal_widget.set_fractal_data(
+            res.ftle_map,
+            res.escape_body_map,
+            res.escape_time_map,
+            self.f_center_x,
+            self.f_center_y,
+            self.f_range,
+            self.fractal_mode,
+        )
+        self.lbl_fractal_info.setText(
+            f"Zoom {zoom_str} | D0 = {res.fractal_dimension_d0:.3f} | {res.elapsed_ms:.0f} ms GPU"
+        )
+        self.last_fps_time = time.perf_counter()
+        self.frame_counter = 0
+
+    def _zoom_fractal(self, factor: float) -> None:
+        self.f_center_x = self.dvx_custom
+        self.f_center_y = self.dvy_custom
+        self.f_range = float(np.clip(self.f_range * factor, 1e-5, self.f_base_range * 2.0))
+        self._recompute_fractal_gpu()
+
+    def _on_fractal_zoom_wheel(self, factor: float, wx: float, wy: float) -> None:
+        self.f_center_x = wx
+        self.f_center_y = wy
+        self.f_range = float(np.clip(self.f_range * factor, 1e-5, self.f_base_range * 2.0))
+        self._recompute_fractal_gpu()
+
+    def _go_fractal_edge(self) -> None:
+        self.f_center_x = 0.165
+        self.f_center_y = 0.205
+        self.f_range = 0.045
+        self.dvx_custom = 0.165
+        self.dvy_custom = 0.205
+        self.fractal_widget.set_marker(self.dvx_custom, self.dvy_custom)
+        self.combo_scenario.blockSignals(True)
+        self.combo_scenario.setCurrentIndex(1)
+        self.combo_scenario.blockSignals(False)
+        self._recompute_fractal_gpu()
+        self._reset_simulation()
+
+    def _reset_fractal_view(self) -> None:
+        self.f_center_x = 0.0
+        self.f_center_y = 0.0
+        self.f_range = self.f_base_range
+        self._load_or_compute_fractal()
+
+    def _toggle_fractal_mode(self) -> None:
+        self.fractal_mode = "ftle" if self.fractal_mode == "basins" else "basins"
+        self.btn_f_mode.setText("FTLE" if self.fractal_mode == "ftle" else "Cuencas")
+        if self._last_f_data is not None:
+            ftle, esc_b, esc_t, _ = self._last_f_data
+            self.fractal_widget.set_fractal_data(
+                ftle, esc_b, esc_t, self.f_center_x, self.f_center_y, self.f_range, self.fractal_mode
             )
-            self.fractal_widget.set_basin_image(res.ftle_map, float(res.dvx_axis[-1]))
-            self.lbl_fractal_info.setText(f"Dimensión Fractal D0 = {res.fractal_dimension_d0:.3f}")
 
     def _on_scenario_changed(self) -> None:
         idx = self.combo_scenario.currentIndex()
         if idx == 0:
             self.dvx_custom, self.dvy_custom = 0.0, 0.0
+            self.fractal_widget.set_marker(0.0, 0.0)
         elif idx == 1:
-            self.dvx_custom, self.dvy_custom = 0.16, -0.14
+            self.dvx_custom, self.dvy_custom = 0.165, 0.205
+            self.fractal_widget.set_marker(0.165, 0.205)
+        elif idx == 2 and self.dt > 0.03:
+            self.slider_dt.setValue(15)
         self._reset_simulation()
 
     def _on_fractal_clicked(self, dvx: float, dvy: float) -> None:
@@ -573,7 +776,8 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         self.combo_scenario.setCurrentIndex(1)
         self.combo_scenario.blockSignals(False)
         self.dvx_custom, self.dvy_custom = dvx, dvy
-        self.lbl_fractal_info.setText(f"Semilla fractal seleccionada: dv=({dvx:+.3f}, {dvy:+.3f})")
+        self.fractal_widget.set_marker(dvx, dvy)
+        self.lbl_fractal_info.setText(f"Semilla: dv=({dvx:+.4f}, {dvy:+.4f}) | Rueda/+ = zoom")
         self._reset_simulation()
 
     def _on_dt_changed(self, value: int) -> None:

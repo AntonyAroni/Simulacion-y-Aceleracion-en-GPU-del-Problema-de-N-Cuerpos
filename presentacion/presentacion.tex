@@ -1,0 +1,652 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+% -------------------------------------------------------------------------
+% Paquetes (compatibles con TeX Live / TinyTeX; sin cite ni metropolis)
+% -------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+
+% -------------------------------------------------------------------------
+% Tema y Paleta Institucional UNSA Moderna
+% -------------------------------------------------------------------------
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\definecolor{unsanavy}{RGB}{11,30,61}
+\definecolor{unsacyan}{RGB}{2,132,199}
+\definecolor{unsateal}{RGB}{13,148,136}
+\definecolor{unsacoral}{RGB}{220,38,38}
+\definecolor{unsagold}{RGB}{217,119,6}
+\definecolor{softbg}{RGB}{244,247,251}
+\definecolor{softborder}{RGB}{212,222,235}
+\definecolor{softteal}{RGB}{236,253,245}
+\definecolor{softcyan}{RGB}{240,249,255}
+\definecolor{softcoral}{RGB}{254,242,242}
+\definecolor{softgold}{RGB}{255,251,235}
+\definecolor{slate}{RGB}{71,85,105}
+
+\setbeamercolor{structure}{fg=unsanavy}
+\setbeamercolor{palette primary}{bg=unsanavy,fg=white}
+\setbeamercolor{palette secondary}{bg=unsacyan,fg=white}
+\setbeamercolor{palette tertiary}{bg=unsanavy,fg=white}
+\setbeamercolor{frametitle}{bg=unsanavy,fg=white}
+\setbeamercolor{title}{bg=unsanavy,fg=white}
+\setbeamercolor{block title}{bg=unsanavy,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title alerted}{bg=unsacoral,fg=white}
+\setbeamercolor{block body alerted}{bg=softcoral,fg=black}
+\setbeamercolor{block title example}{bg=unsateal,fg=white}
+\setbeamercolor{block body example}{bg=softteal,fg=black}
+\setbeamercolor{itemize item}{fg=unsacyan}
+\setbeamercolor{itemize subitem}{fg=unsateal}
+\setbeamercolor{enumerate item}{fg=unsanavy}
+
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamersize{text margin left=0.85cm,text margin right=0.85cm}
+
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{title in head/foot}{size=\fontsize{6.5}{8}\selectfont}
+\setbeamerfont{author in head/foot}{size=\fontsize{6.5}{8}\selectfont}
+\setbeamerfont{date in head/foot}{size=\fontsize{6.5}{8}\selectfont}
+
+% Encabezado minimalista (solo barra de acento) para maximizar aire vertical
+\setbeamertemplate{headline}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[unsacyan] (current page.north west) rectangle ([yshift=-2.2pt]current page.north east);
+  \end{tikzpicture}%
+}
+
+% Titulo de diapositiva limpio con linea cian inferior de ancho completo
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=3.1ex,dp=1.15ex,leftskip=0.85cm,rightskip=0.85cm]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle%
+    \ifx\insertframesubtitle\@empty\else%
+      \hfill{\normalfont\fontsize{6.8}{8}\selectfont\color{white!80!unsacyan}\insertframesubtitle}%
+    \fi%
+  \end{beamercolorbox}%
+  \nointerlineskip%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=1.6pt,dp=0pt]{palette secondary}\end{beamercolorbox}%
+}
+
+% Pie de pagina limpio, compacto y centrado verticalmente
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.42\paperwidth,ht=2.9ex,dp=1.2ex,leftskip=0.85cm]{palette primary}%
+      \usebeamerfont{title in head/foot}$N$-Cuerpos en GPU: Simplécticos, Transformers y ViT%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.44\paperwidth,ht=2.9ex,dp=1.2ex,center]{palette secondary}%
+      \usebeamerfont{author in head/foot}UNSA -- EPCC $\mid$ Física Computacional (2026-B)%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.14\paperwidth,ht=2.9ex,dp=1.2ex,rightskip=0.85cm]{palette primary}%
+      \hfill\usebeamerfont{date in head/foot}\insertframenumber\,/\,\inserttotalframenumber%
+    \end{beamercolorbox}%
+  }%
+  \vskip0pt%
+}
+
+\hypersetup{
+  colorlinks=true,
+  urlcolor=unsacyan,
+  linkcolor=unsanavy,
+  pdfauthor={Antony Aroni Jarata, Gerardo Javier Colque Flores, Yamil Yonder Llampi Hancco},
+  pdftitle={Simulación, Visualización y Aceleración en GPU del Problema de N-Cuerpos}
+}
+
+% Macro auxiliar para tarjetas limpias (100% nativo LaTeX)
+\newcommand{\card}[4][softbg]{%
+  \setlength{\fboxsep}{5pt}%
+  \setlength{\fboxrule}{0.75pt}%
+  \fcolorbox{#2}{#1}{%
+    \begin{minipage}[t]{\dimexpr#3-11.5pt\relax}%
+      #4%
+    \end{minipage}%
+  }%
+}
+
+\newcommand{\metriccard}[4]{%
+  \setlength{\fboxsep}{4.5pt}%
+  \setlength{\fboxrule}{0.85pt}%
+  \fcolorbox{#1}{#2}{%
+    \begin{minipage}[c][1.18cm][c]{\dimexpr0.238\textwidth-10.7pt\relax}%
+      \centering
+      {\normalsize\bfseries\color{#1}#3}\\[2pt]
+      {\scriptsize\color{slate}#4}%
+    \end{minipage}%
+  }%
+}
+
+\begin{document}
+
+% =========================================================================
+% BLOQUE 1 -- EXPOSITOR 1: Aroni Jarata, Antony (Diapositivas 1 a 4)
+% =========================================================================
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 1: PORTADA
+% -------------------------------------------------------------------------
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    % Fondo superior azul marino
+    \fill[unsanavy] (current page.north west) rectangle ([yshift=-4.75cm]current page.north east);
+    % Franja cian decorativa
+    \fill[unsacyan] ([yshift=-4.75cm]current page.north west) rectangle ([yshift=-4.90cm]current page.north east);
+    % Detalle geometrico sutil en la esquina derecha
+    \fill[white,opacity=0.05] ([xshift=-2.8cm,yshift=-0.2cm]current page.north east) circle (2.8cm);
+    \fill[white,opacity=0.04] ([xshift=-0.8cm,yshift=-2.6cm]current page.north east) circle (2.1cm);
+    % Pie institucional inferior
+    \fill[softbg] (current page.south west) rectangle ([yshift=0.65cm]current page.south east);
+  \end{tikzpicture}
+
+  \vspace{-0.15cm}
+  \begin{columns}[c]
+    \begin{column}{0.28\textwidth}
+      \setlength{\fboxsep}{4pt}%
+      \colorbox{white}{\includegraphics[height=1.12cm]{figures/unsa.png}}
+    \end{column}
+    \begin{column}{0.72\textwidth}
+      \raggedleft
+      {\scriptsize\bfseries\color{white!90!unsacyan} UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA}\\[-1pt]
+      {\scriptsize\color{white!80} Facultad de Ingeniería de Producción y Servicios $\cdot$ EPCC}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.35cm}
+  {\Large\bfseries\color{white} Simulación, Visualización y Aceleración en GPU\\
+  del Problema de $N$-Cuerpos}\\[4pt]
+  {\small\color{white!85!unsacyan} Integradores Simplécticos (Yoshida 4.º Orden) frente a Runge-Kutta 4,\\
+  Transformers $E(3)$-Equivariantes y Diagnóstico Visual de Caos con Vision Transformers}
+
+  \vspace{0.58cm}
+  \begin{columns}[t]
+    \begin{column}{0.52\textwidth}
+      {\footnotesize\bfseries\color{unsanavy} TRABAJO DE INVESTIGACIÓN FORMATIVA}\\[3pt]
+      \begin{tabular}{@{}l@{\;\;}l@{}}
+        {\scriptsize\bfseries\color{slate} Curso:} & {\scriptsize Física Computacional (E) -- 2026-B} \\
+        {\scriptsize\bfseries\color{slate} Docente:} & {\scriptsize Dr.~Danny Giancarlo Apaza Veliz} \\
+        {\scriptsize\bfseries\color{slate} Repositorio:} & {\scriptsize\href{https://github.com/AntonyAroni/Simulacion-y-Aceleracion-en-GPU-del-Problema-de-N-Cuerpos}{github.com/AntonyAroni/Simulacion-\dots}}
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      {\footnotesize\bfseries\color{unsanavy} INTEGRANTES}\\[3pt]
+      {\footnotesize
+        $\bullet$\; Aroni Jarata, Antony\\[1pt]
+        $\bullet$\; Colque Flores, Gerardo Javier\\[1pt]
+        $\bullet$\; Llampi Hancco, Yamil Yonder
+      }
+    \end{column}
+  \end{columns}
+
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[font=\scriptsize,text=slate] at ([yshift=0.33cm]current page.south) {Arequipa, Perú \quad$\mid$\quad Diciembre 2026};
+  \end{tikzpicture}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 2: CONTEXTO, PROBLEMA Y VINCULO CON EL SILABO
+% -------------------------------------------------------------------------
+\begin{frame}{Contexto, Problema y Vínculo con el Sílabo}{Expositor 1 $\cdot$ Motivación}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{alertblock}{Tres retos en la dinámica de $N$-cuerpos}
+        \begin{itemize}\setlength\itemsep{2.5pt}\footnotesize
+          \item \textbf{Deriva energética en RK4:} aunque es de orden $\mathcal{O}(\Delta t^4)$, no conserva la forma simpléctica ($\det R < 1$); contrae órbitas a largo plazo.
+          \item \textbf{Caos determinista:} mínimas perturbaciones en 3 cuerpos alteran el destino orbital. Se analizan \emph{cuencas fractales gravitacionales} (y no Mandelbrot, ajeno a la física newtoniana).
+          \item \textbf{Cuello de botella $\mathcal{O}(N^2)$ y cajas negras:} escalar $N$ en CPU es lento; los Transformers estándar violan $H$ y $\mathbf{L}$ en más de $100\%$.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Objetivos de la investigación}
+        \begin{enumerate}\setlength\itemsep{2.5pt}\footnotesize
+          \item \textbf{Contrastar integradores:} Euler-Cromer, Verlet, RK4 y Yoshida 4.º orden en precisión, estabilidad y tiempo.
+          \item \textbf{Diseñar un operador $E(3)$-equivariante:} Transformer simpléctico con proyección Noether 3D exacta.
+          \item \textbf{Cuantificar caos en GPU:} mapas FTLE, cuencas de escape ($D_0$) y clasificador \texttt{Hybrid CNN--ViT} interpretable.
+          \item \textbf{Difusión interactiva:} visualizador en vivo (PySide6 + versión web FP64 en GitHub Pages).
+        \end{enumerate}
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.18cm}
+  \centering
+  \card[softcyan]{unsacyan}{0.99\textwidth}{%
+    \centering\footnotesize
+    \textbf{\color{unsanavy}Alineación con el Sílabo UNSA:}
+    \quad Cap.~III--IV (EDOs, RK4, estabilidad y caos)
+    \quad$\cdot$\quad Tema~11 (Gravitación y $N$-cuerpos)
+    \quad$\cdot$\quad Responsabilidad Social (demo abierta)
+  }
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 3: MARCO TEORICO -- RK4 VS YOSHIDA 4
+% -------------------------------------------------------------------------
+\begin{frame}{Marco Teórico: RK4 frente a Yoshida de 4.º Orden}{Expositor 1 $\cdot$ Fundamento Numérico}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.49\textwidth}
+      \card[softbg]{softborder}{\linewidth}{%
+        {\footnotesize\bfseries\color{unsanavy} Formalismo Hamiltoniano y Liouville}\\[1pt]
+        {\small
+        \[
+          H(\mathbf{q},\mathbf{p}) = \sum_{i=1}^{N}\frac{\|\mathbf{p}_i\|^2}{2m_i}
+          - \sum_{i<j}\frac{G m_i m_j}{\sqrt{\|\mathbf{q}_i-\mathbf{q}_j\|^2+\varepsilon^2}}
+        \]
+        \vspace{-0.08cm}
+        \[
+          \dot{\mathbf{q}} = \frac{\partial H}{\partial \mathbf{p}}, \quad
+          \dot{\mathbf{p}} = -\frac{\partial H}{\partial \mathbf{q}}, \quad
+          \nabla \cdot \mathbf{f} = 0
+        \]}%
+        {\scriptsize El flujo exacto preserva el volumen en el espacio de fases (Liouville). Los integradores \textbf{simplécticos} conservan un \emph{Hamiltoniano sombra} $\tilde{H}$ cercano a $H$.}
+      }
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \card[softteal]{unsateal}{\linewidth}{%
+        {\footnotesize\bfseries\color{unsateal} Composición BCH de Yoshida (1990)}\\[1pt]
+        {\scriptsize Encadena 3 pasos simétricos de Störmer-Verlet $\Phi_2$:}
+        {\scriptsize
+        \[
+          \Phi_4(\Delta t) = \Phi_2(w_1 \Delta t)\circ \Phi_2(w_0 \Delta t)\circ \Phi_2(w_1 \Delta t)
+        \]
+        \vspace{-0.28cm}
+        \[
+          w_1 = \frac{1}{2 - 2^{1/3}} \approx 1.3512, \quad
+          w_0 = -2^{1/3} w_1 \approx -1.7024
+        \]}%
+        {\scriptsize El retroceso intermedio $w_0 < 0$ cancela el error $\mathcal{O}(\Delta t^3)$ y fusiona los \emph{drifts} adyacentes en solo \textbf{3 evaluaciones de fuerza} por paso.}
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.32cm}
+  \centering
+  {\footnotesize
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Propiedad} & \textbf{Euler-Cromer} & \textbf{Velocity Verlet} & \textbf{RK4 Clásico} & \textbf{Yoshida 4.º Orden} \\
+    \midrule
+    Orden local / global & $\mathcal{O}(\Delta t)$ & $\mathcal{O}(\Delta t^2)$ & $\mathcal{O}(\Delta t^4)$ & $\mathcal{O}(\Delta t^4)$ \\
+    Evaluaciones de fuerza / paso & 1 & 1 & 4 & \textbf{3} ($-25\%$ flops) \\
+    ¿Preserva estructura simpléctica? & Sí & Sí & \textcolor{unsacoral}{\textbf{No}} & \textcolor{unsateal}{\textbf{Sí}} \\
+    Deriva de energía a largo plazo & Acotada & Acotada & Secular (deriva) & \textbf{Acotada ($\sim 10^{-8}$)} \\
+    \bottomrule
+  \end{tabular}}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 4: ARQUITECTURA E(3)-EQUIVARIANT SYMPLECTIC TRANSFORMER
+% -------------------------------------------------------------------------
+\begin{frame}{Propuesta: $E(3)$-Equivariant Symplectic Transformer}{Expositor 1 $\cdot$ Operador Neuronal}
+  \vspace{-0.1cm}
+  \begin{center}
+    {\footnotesize Un Transformer sustituto con salto $10\times$ ($\Delta T = 10\,\Delta t$) que garantiza simetría rotacional y leyes de conservación exactas.}
+  \end{center}
+  \vspace{0.1cm}
+
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.32\textwidth}
+      \card[softcyan]{unsacyan}{0.94\textwidth}{%
+        {\footnotesize\bfseries\color{unsanavy} 1. Codificación Invariante}\\[4pt]
+        \begin{itemize}\setlength\itemsep{4pt}\scriptsize
+          \item Construye rasgos escalares invariantes a rotaciones y traslaciones $E(3)$: $\|r_{ij}\|$, $\|v_i\|$, $\langle v_i, v_j\rangle$.
+          \item \textbf{Wavelet-Fourier Embedding} captura frecuencias orbitales lentas y encuentros cercanos rápidos.
+          \item Evita memorizar ejes $(x,y,z)$ arbitrarios.
+        \end{itemize}
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card[softbg]{unsanavy}{0.94\textwidth}{%
+        {\footnotesize\bfseries\color{unsanavy} 2. Núcleo Verlet + Atención}\\[4pt]
+        \begin{itemize}\setlength\itemsep{4pt}\scriptsize
+          \item Base residual \textbf{Velocity Verlet} para anclar la física en el salto $\Delta T$.
+          \item Atención multicapa acoplada con pesos escalares $a_{ij}$ sobre vectores relativos $\mathbf{r}_{ij}$ y $\mathbf{v}_{ij}$.
+          \item Decodificador equivariante garantiza error $SO(3) \approx 10^{-16}$.
+        \end{itemize}
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card[softteal]{unsateal}{0.94\textwidth}{%
+        {\footnotesize\bfseries\color{unsateal} 3. Proyección Noether 3D}\\[4pt]
+        \begin{itemize}\setlength\itemsep{4pt}\scriptsize
+          \item Corrige momento lineal exacto $\mathbf{P} = \mathbf{P}_0$.
+          \item Descompone rotación mediante el \textbf{tensor de inercia $3\times 3$}, $\mathbf{I}(\mathbf{q})\,\Delta\boldsymbol{\omega} = \Delta\mathbf{L}$.
+          \item Reescalado cinético conserva $H = E_0$ a precisión máquina ($\sim 10^{-12}$--$10^{-16}$).
+        \end{itemize}
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.35cm}
+  \centering
+  \card[softgold]{unsagold}{0.96\textwidth}{%
+    \centering\footnotesize
+    \textbf{\color{unsanavy}Entrenamiento informado por física:}
+    \quad Función de pérdida auto-adaptativa (\emph{Self-Adaptive Weights}, McClenny 2023)
+    \quad+\quad Ablación de optimizadores: \texttt{AdamW}, \texttt{Muon}, \texttt{SOAP} y \texttt{SOAP-Muon} (Newton-Schulz).
+  }
+\end{frame}
+
+% =========================================================================
+% BLOQUE 2 -- EXPOSITOR 2: Colque Flores, Gerardo Javier (Diapositivas 5 a 8)
+% =========================================================================
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 5: INGENIERIA SOLID Y PIPELINE-FARM EN GPU
+% -------------------------------------------------------------------------
+\begin{frame}{Ingeniería SOLID y Pipeline-Farm en GPU}{Expositor 2 $\cdot$ Arquitectura de Software}
+  \centering
+  \vspace{0.05cm}
+  \resizebox{0.96\textwidth}{!}{%
+  \begin{tikzpicture}[
+      node distance=0.75cm and 0.95cm,
+      box/.style={rectangle, rounded corners=5pt, draw=unsanavy, fill=softbg, text width=3.5cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries, line width=0.9pt},
+      gpu/.style={rectangle, rounded corners=5pt, draw=unsateal, fill=softteal, text width=3.6cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries, line width=0.9pt},
+      ai/.style={rectangle, rounded corners=5pt, draw=unsacyan, fill=softcyan, text width=3.6cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries, line width=0.9pt},
+      vis/.style={rectangle, rounded corners=5pt, draw=unsagold, fill=softgold, text width=3.75cm, align=center, minimum height=1.45cm, font=\scriptsize\bfseries, line width=0.9pt},
+      arrow/.style={-{Stealth[length=2.4mm]}, thick, draw=unsanavy!75}
+  ]
+      \node[box] (emitter) {1. Emitter Stage\\ \normalfont Estados Iniciales GPU\\ Figura-8 / Plummer / Malla Fractal $[B,N,3]$};
+      \node[gpu, right=of emitter] (farm) {2. GPU Worker Farm\\ \normalfont CUDA Streams Paralelos\\ RK4, Yoshida 4\\ Kernel GEMM $\mathcal{O}(N^2)$};
+      \node[ai, right=of farm] (surrogate) {3. Operador Neuronal\\ \normalfont $E(3)$-Symplectic Trans.\\ Entrenado con SOAP-Muon\\ Proyección Noether 3D};
+      \node[box, below=0.95cm of farm] (collector) {4. Collector \& Caos\\ \normalfont Auditoría $H, \mathbf{P}, \mathbf{L}$, FTLE,\\ Cuencas Fractales ($D_0$)};
+      \node[ai, right=of collector] (vit) {5. Monitor Visión\\ \normalfont Hybrid CNN--ViT\\ Clasificación de Régimen\\ + Attention Rollout};
+      \node[vis, left=of collector] (ui) {6. Visualizador PySide6\\ \normalfont Gaussian Splats en Vivo\\ Split-Screen RK4 vs Yoshida\\ + Fractal Zoom GPU};
+
+      \draw[arrow] (emitter) -- (farm);
+      \draw[arrow] (farm) -- (surrogate);
+      \draw[arrow] (farm) -- (collector);
+      \draw[arrow] (surrogate) -- (collector);
+      \draw[arrow] (collector) -- (vit);
+      \draw[arrow] (collector) -- (ui);
+      \draw[arrow] (vit.south) -- ++(0,-0.40) -| (ui.south);
+  \end{tikzpicture}%
+  }
+
+  \vspace{0.35cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.32\textwidth}
+      \card[softbg]{softborder}{0.94\textwidth}{%
+        \centering\scriptsize
+        {\bfseries\color{unsanavy} Diseño Modular SOLID}\\[2pt]
+        Interfaces \texttt{IIntegrator}, \texttt{IForceKernel}, \texttt{ISurrogateModel}. Sustitución de Liskov para modelos clásicos y neuronales.
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card[softteal]{unsateal}{0.94\textwidth}{%
+        \centering\scriptsize
+        {\bfseries\color{unsateal} Kernel de Doble Ruta}\\[2pt]
+        FP64 exacto por pares para $N \le 32$; multiplicación matricial GEMM Tensor-Core para $N > 32$ ($\mathcal{O}(N^2)$).
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card[softcyan]{unsacyan}{0.94\textwidth}{%
+        \centering\scriptsize
+        {\bfseries\color{unsanavy} Entorno Experimental}\\[2pt]
+        RTX~4050 Laptop (6~GB VRAM), CUDA~13.5, PyTorch~2.15.0, PySide6~6.12.0. Suite de 5 pruebas unitarias verificadas.
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 6: RESULTADOS 1 -- INTEGRADORES CLASICOS VS PROPUESTO
+% -------------------------------------------------------------------------
+\begin{frame}{Resultados 1: Conservación en Integradores}{Expositor 2 $\cdot$ Figura-8 ($t \in [0,18]$, $\Delta t = 0.015$)}
+  \centering
+  \includegraphics[height=3.42cm]{figures/fig2_conservacion_hamiltoniano.png}
+
+  \vspace{0.12cm}
+  {\scriptsize
+  \begin{tabular}{@{}lccccr@{}}
+    \toprule
+    \textbf{Método} & \textbf{Orden / Simp.} & \textbf{Media $|\Delta E/E_0|$} & \textbf{Máx. $|\Delta E/E_0|$} & \textbf{$|\Delta \mathbf{L}|$ máx.} & \textbf{Tiempo (ms)} \\
+    \midrule
+    Euler-Cromer & 1 / Sí & $1.729\times 10^{-3}$ & $3.305\times 10^{-3}$ & $1.566\times 10^{-15}$ & 110.95 \\
+    Velocity Verlet & 2 / Sí & $5.740\times 10^{-5}$ & $1.328\times 10^{-4}$ & $3.109\times 10^{-15}$ & 211.33 \\
+    RK4 Clásico & 4 / No & $2.639\times 10^{-8}$ & $5.662\times 10^{-8}$ & $2.827\times 10^{-9}$ & 527.24 \\
+    \textbf{Yoshida 4.º Orden} & \textbf{4 / Sí} & $4.206\times 10^{-8}$ & $9.836\times 10^{-8}$ & $\mathbf{4.774\times 10^{-15}}$ & \textbf{\textcolor{unsateal}{350.73}} \\
+    \textbf{$E(3)$-Symp. Trans. (10$\times$)} & \textbf{Neuronal} & \textbf{\textcolor{unsacyan}{$1.012\times 10^{-14}$}} & \textbf{\textcolor{unsacyan}{$2.790\times 10^{-12}$}} & \textbf{\textcolor{unsacyan}{$2.220\times 10^{-16}$}} & 1432.39 \\
+    \bottomrule
+  \end{tabular}}
+
+  \vspace{0.10cm}
+  {\scriptsize\color{slate}
+    \textbf{\color{unsateal}Clave:} Yoshida~4 es \textbf{33.5\% más rápido} que RK4 y mejora $|\Delta\mathbf{L}|$ en \textbf{6 órdenes de magnitud}. El operador $E(3)$ conserva $H$ y $\mathbf{L}$ a precisión máquina (con \emph{overhead} por paso en $N=3$ pequeño).
+  }
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 7: RESULTADOS 2 -- ABLACION DE MODELOS Y OPTIMIZADORES
+% -------------------------------------------------------------------------
+\begin{frame}{Resultados 2: Ablación de Modelos y Optimizadores}{Expositor 2 $\cdot$ 600 macro-pasos}
+  \centering
+  \includegraphics[height=3.08cm]{figures/fig4_ablacion_optimizadores_y_modelos.png}
+
+  \vspace{0.10cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.61\textwidth}
+      {\fontsize{6.5}{8.2}\selectfont\setlength{\tabcolsep}{2.4pt}%
+      \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        \textbf{Arquitectura (Params)} & \textbf{RMSE $\mathbf{q}$} & \textbf{$|\Delta E/E_0|$} & \textbf{$|\Delta \mathbf{L}|$} & \textbf{Error $SO(3)$} \\
+        \midrule
+        MLP Caja Negra (92k) & $1.49\times 10^{-1}$ & $53.4\%$ & $4.85\times 10^{-1}$ & $1.60\times 10^{-2}$ \\
+        Vanilla Trans. (227k) & $1.56\times 10^{0}$ & \textcolor{unsacoral}{\textbf{$148.3\%$}} & $1.19\times 10^{1}$ & $1.62\times 10^{-2}$ \\
+        Symp. Trans. v1 (250k) & $4.99\times 10^{-3}$ & $2.79\times 10^{-12}$ & $8.95\times 10^{-14}$ & $1.70\times 10^{-3}$ \\
+        \textbf{$E(3)$-Prop. (257k)} & \textbf{\textcolor{unsateal}{$1.49\times 10^{-3}$}} & $\mathbf{2.79\times 10^{-12}}$ & $\mathbf{2.22\times 10^{-16}}$ & \textbf{\textcolor{unsacyan}{$2.22\times 10^{-16}$}} \\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \card[softgold]{unsagold}{\linewidth}{%
+        {\scriptsize\bfseries\color{unsanavy} Optimizadores (45 épocas)}\\[2pt]
+        {\scriptsize
+          $\bullet$\; \texttt{AdamW}: $\mathcal{L}_q = 7.69\times 10^{-12}$ \textbf{(26.3~s)}\\
+          $\bullet$\; \texttt{Muon}: $9.57\times 10^{-12}$ (37.4~s)\\
+          $\bullet$\; \texttt{SOAP}: $8.50\times 10^{-12}$ (97.3~s)\\
+          $\bullet$\; \texttt{SOAP-Muon}: $8.46\times 10^{-12}$ (132.2~s)\\[2pt]
+          \emph{\color{slate}\texttt{SOAP-Muon} acelera épocas 1--18; \texttt{AdamW} gana $5\times$ en tiempo para $d \le 192$ (\texttt{eigh}).}
+        }
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.08cm}
+  {\scriptsize\color{slate}\textbf{\color{unsanavy}Impacto:} $E(3)$-Prop. reduce el RMSE \textbf{100$\times$} vs.\ MLP, \textbf{1,047$\times$} vs.\ Vanilla Transformer y \textbf{3.34$\times$} vs.\ v1.}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 8: RESULTADOS 3 -- CAOS DETERMINISTA Y CUENCAS FRACTALES
+% -------------------------------------------------------------------------
+\begin{frame}{Resultados 3: Caos y Cuencas Fractales}{Expositor 2 $\cdot$ Barrido en GPU}
+  \centering
+  \includegraphics[height=3.95cm]{figures/fig5_cuencas_fractales_y_lyapunov.png}
+
+  \vspace{0.20cm}
+  \metriccard{unsanavy}{softbg}{9,216}{Universos ($96\times 96$)\\en solo \textbf{1.82~s} (GPU)}\hfill
+  \metriccard{unsacyan}{softcyan}{$D_0 = 1.6314$}{Box-Counting\\($R^2 = 0.9957$, fractal)}\hfill
+  \metriccard{unsacoral}{softcoral}{$\text{FTLE}_{\max} = 7.72$}{Exponente de Lyapunov\\(media: $0.9767$)}\hfill
+  \metriccard{unsateal}{softteal}{85.89\% / 14.11\%}{Órbitas acotadas frente a\\escapes gravitacionales}
+
+  \vspace{0.22cm}
+  {\footnotesize\color{slate}
+    El color identifica \textbf{qué cuerpo escapa} y el brillo su tiempo de expulsión. $1 < D_0 < 2$ confirma matemáticamente \textbf{incertidumbre de estado final}: la frontera entre cuencas exhibe autosimilitud real al hacer zoom.
+  }
+\end{frame}
+
+% =========================================================================
+% BLOQUE 3 -- EXPOSITOR 3: Llampi Hancco, Yamil Yonder (Diapositivas 9 a 12)
+% =========================================================================
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 9: RESULTADOS 4 -- DIAGNOSTICO VISUAL (HYBRID CNN-ViT)
+% -------------------------------------------------------------------------
+\begin{frame}{Resultados 4: Diagnóstico Visual (\texttt{Hybrid CNN--ViT})}{Expositor 3 $\cdot$ Visión por Computadora}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.59\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/fig6_vision_transformer_atencion_caos.png}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      {\scriptsize\bfseries\color{unsanavy} Comparativa (360 retratos $64\times 64$, 80/20)}\\[3pt]
+      {\scriptsize
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Métrica} & \textbf{Baseline CNN} & \textbf{CNN--ViT} \\
+        \midrule
+        Parámetros & 57,795 & 306,339 \\
+        Accuracy & 100.00\% & \textbf{100.00\%} \\
+        F1-Score & 100.00\% & \textbf{100.00\%} \\
+        Latencia & 0.0201 ms & 0.0253 ms \\
+        Explicabilidad & No & \textbf{\textcolor{unsateal}{Sí (2D)}} \\
+        \bottomrule
+      \end{tabular}}
+
+      \vspace{0.28cm}
+      \card[softcyan]{unsacyan}{0.95\textwidth}{%
+        {\scriptsize\bfseries\color{unsanavy} ¿Por qué \texttt{Hybrid CNN--ViT}?}\\[3pt]
+        \begin{itemize}\setlength\itemsep{4pt}\scriptsize
+          \item Clasifica retratos de fase RGB en 3 regímenes: \emph{Estable}, \emph{Deriva Numérica} y \emph{Caótico / Escape}.
+          \item \textbf{Attention Rollout} (Abnar 2020) resalta exactamente las zonas de divergencia y cruces de trayectoria.
+          \item Solo $+0.005$~ms por imagen sobre la CNN base.
+        \end{itemize}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 10: RESULTADOS 5 -- ESCALABILIDAD HPC EN GPU
+% -------------------------------------------------------------------------
+\begin{frame}{Resultados 5: Escalabilidad HPC (RTX 4050)}{Expositor 3 $\cdot$ Plummer $\mathcal{O}(N^2)$, $B=4$}
+  \centering
+  \includegraphics[height=3.65cm]{figures/fig3_optimizador_soap_y_escalabilidad_gpu.png}
+
+  \vspace{0.22cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.32\textwidth}
+      \card[softbg]{softborder}{0.94\textwidth}{%
+        {\footnotesize\bfseries\color{unsanavy} 1. $N \le 64$: \emph{Overhead} CUDA}\\[3pt]
+        {\scriptsize El lanzamiento de kernels y transferencias domina sobre el cómputo aritmético. La CPU resulta competitiva para sistemas muy pequeños ($N=3$).}
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card[softteal]{unsateal}{0.94\textwidth}{%
+        {\footnotesize\bfseries\color{unsateal} 2. $N = 512$: Pico en Caché L2}\\[3pt]
+        {\scriptsize
+          \textbf{Speedup: \textcolor{unsateal}{40.72$\times$}} (13.50~ms vs.\ 549.48~ms CPU).\\
+          \textbf{Throughput: \textcolor{unsateal}{167.83~GFLOPS}}.\\
+          Óptima localidad de datos en caché L2.
+        }
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card[softgold]{unsagold}{0.94\textwidth}{%
+        {\footnotesize\bfseries\color{unsagold} 3. $N = 2048$: Banda VRAM}\\[3pt]
+        {\scriptsize
+          \textbf{768.12~ms} GPU vs.\ \textbf{8,666.82~ms} CPU (\textbf{11.28$\times$}).\\
+          Las matrices $N\times N$ exceden la L2 y saturan el ancho de banda de memoria.
+        }
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 11: DEMOSTRACION EN VIVO Y RESPONSABILIDAD SOCIAL
+% -------------------------------------------------------------------------
+\begin{frame}{Demostración en Vivo y Responsabilidad Social}{Expositor 3 $\cdot$ Visualizador Interactivo}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.61\textwidth}
+      \centering
+      \setlength{\fboxsep}{1.5pt}%
+      \fcolorbox{softborder}{black}{\includegraphics[width=0.98\linewidth]{figures/fig7_visualizador_interactivo.png}}
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \card[softbg]{unsanavy}{0.95\textwidth}{%
+        {\scriptsize\bfseries\color{unsanavy} Guion de 3 pruebas en vivo}\\[3pt]
+        \begin{enumerate}\setlength\itemsep{5pt}\scriptsize
+          \item \textbf{Estabilidad ($\Delta t$):} comparar RK4 vs.\ Yoshida~4 en \emph{split-screen} y observar la gráfica deslizante (\emph{sparkline}) de $\log_{10}|\Delta E/E_0|$.
+          \item \textbf{Zoom fractal real en GPU:} pulsar \texttt{Borde}, alternar \texttt{Cuencas}/\texttt{FTLE} y ampliar con la rueda o \texttt{+} para revelar autosimilitud.
+          \item \textbf{Plummer 3D ($N=128$):} activar \texttt{Auto-rotar 3D} con \emph{Gaussian Splats} y monitor \texttt{CNN--ViT}.
+        \end{enumerate}
+      }
+
+      \vspace{0.22cm}
+      \card[softteal]{unsateal}{0.95\textwidth}{%
+        {\scriptsize\bfseries\color{unsateal} Acceso Web Abierto (\$0 costo)}\\[2pt]
+        {\scriptsize Simulador FP64 en navegador (GitHub Pages) para los compañeros en clase y móvil:\\[2pt]
+        \href{https://antonyaroni.github.io/Simulacion-y-Aceleracion-en-GPU-del-Problema-de-N-Cuerpos/simulador.html}{\texttt{antonyaroni.github.io/\dots/simulador}}}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------------------
+% DIAPOSITIVA 12: CONCLUSIONES, LIMITACIONES Y REFERENCIAS
+% -------------------------------------------------------------------------
+\begin{frame}{Conclusiones, Limitaciones y Referencias Clave}{Expositor 3 $\cdot$ Cierre}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{exampleblock}{Conclusiones principales}
+        \begin{itemize}\setlength\itemsep{1.5pt}\scriptsize
+          \item \textbf{Yoshida 4.º orden} supera a RK4 en velocidad (\textbf{33.5\%}) y conservación de momento angular ($4.77\times 10^{-15}$ vs.\ $2.83\times 10^{-9}$).
+          \item El \textbf{$E(3)$-Symplectic Transformer} logra RMSE $1.49\times 10^{-3}$ (\textbf{1,047$\times$} mejor que Vanilla) y error $SO(3)$ y $|\Delta\mathbf{L}|$ de $2.22\times 10^{-16}$.
+          \item El barrido fractal GPU confirmó $D_0 = 1.6314$ ($R^2=0.9957$); el \texttt{Hybrid CNN--ViT} alcanzó \textbf{100\%} Acc/F1 con mapas de atención.
+          \item El kernel GEMM logró \textbf{40.72$\times$} y \textbf{167.83~GFLOPS} en $N=512$.
+        \end{itemize}
+      \end{exampleblock}
+
+      \vspace{0.05cm}
+      \card[softgold]{unsagold}{\linewidth}{%
+        {\scriptsize\bfseries\color{unsanavy} Limitaciones y trabajo futuro}\\[1pt]
+        {\scriptsize
+          $\bullet$\; Barnes-Hut $\mathcal{O}(N\log N)$ para $N > 10^4$.\\
+          $\bullet$\; Kernels CUDA/Triton fusionados para $N=3$.\\
+          $\bullet$\; FP64 adaptativo en zooms fractales $>10^5\times$.
+        }
+      }
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \card[softbg]{softborder}{\linewidth}{%
+        {\scriptsize\bfseries\color{unsanavy} Referencias seleccionadas (26 en el informe)}\\[2pt]
+        {\fontsize{5.4}{6.5}\selectfont\setlength{\parskip}{0.9pt}\raggedright
+          {[1]} H.~Yoshida (1990). \emph{Higher order symplectic integrators}. Phys.\ Lett.\ A.\par
+          {[2]} A.~Chenciner \& R.~Montgomery (2000). \emph{Periodic 3-body solution}. Ann.\ Math.\par
+          {[3]} E.~Hairer et al.\ (2006). \emph{Geometric Numerical Integration}. Springer.\par
+          {[4]} E.~E.~Zotos (2016). \emph{Fractal basin boundaries}. Astrophys.\ Space Sci.\par
+          {[5]} L.~McClenny \& U.~Braga-Neto (2023). \emph{Self-adaptive PINNs}. J.\ Comput.\ Phys.\par
+          {[6]} N.~Vyas et al.\ (2024/ICLR 2025). \emph{SOAP: Improving Shampoo with Adam}.\par
+          {[7]} A.~Aroni~Jarata (2025). \emph{Optimizing ViTs via skeleton parallelism}. IEEE SCCC.\par
+          {[8]} G.~Harari et al.\ (2026). \emph{Beyond Adam: SOAP and Muon}. arXiv:2607.02499.\par
+          {[9]} V.~Peano (2026). \emph{Poincaré Vision Transformer}. arXiv:2611.36115.\par
+          {[10]} G.~Kavuran (2026). \emph{Hybrid Lyapunov--Vision}. Fractal and Fractional.\par
+          {[11]} B.~Jiang et al.\ (2026). \emph{ParticleGS: 3D Gaussian splatting}. arXiv:2607.22956.\par
+        }
+      }
+
+      \vspace{0.18cm}
+      \card[unsanavy]{unsacyan}{\linewidth}{%
+        \centering
+        {\normalsize\bfseries\color{white} ¡Muchas gracias!}\\[1pt]
+        {\scriptsize\color{white!85!unsacyan} Quedamos atentos a sus preguntas y observaciones.}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

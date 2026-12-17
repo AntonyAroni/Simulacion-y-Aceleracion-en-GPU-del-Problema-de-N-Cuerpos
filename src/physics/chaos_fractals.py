@@ -51,6 +51,8 @@ class ChaosFractalAnalyzer:
         integrator: IIntegrator,
         grid_size: int = 96,
         dv_range: float = 0.28,
+        center_x: float = 0.0,
+        center_y: float = 0.0,
         dt: float = 0.02,
         num_steps: int = 320,
         escape_radius: float = 3.2,
@@ -60,11 +62,11 @@ class ChaosFractalAnalyzer:
     ) -> FractalBasinResult:
         """
         Evalúa en paralelo sobre GPU una malla de (grid_size x grid_size) universos de 3 cuerpos
-        alrededor de la órbita Figura-8 de Chenciner-Montgomery.
+        alrededor de (center_x, center_y) con semiancho dv_range sobre la órbita Figura-8.
         """
         dev = torch.device(device if torch.cuda.is_available() else "cpu")
-        dvx_vals = torch.linspace(-dv_range, dv_range, grid_size, device=dev, dtype=dtype)
-        dvy_vals = torch.linspace(-dv_range, dv_range, grid_size, device=dev, dtype=dtype)
+        dvx_vals = torch.linspace(center_x - dv_range, center_x + dv_range, grid_size, device=dev, dtype=dtype)
+        dvy_vals = torch.linspace(center_y - dv_range, center_y + dv_range, grid_size, device=dev, dtype=dtype)
         grid_vx, grid_vy = torch.meshgrid(dvx_vals, dvy_vals, indexing="xy")
 
         flat_dvx = grid_vx.reshape(-1)
