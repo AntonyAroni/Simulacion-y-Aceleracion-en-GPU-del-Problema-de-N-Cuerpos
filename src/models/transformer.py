@@ -188,7 +188,12 @@ class SurrogateTransformerIntegrator(IIntegrator):
         Ejecuta un salto macro-temporal completo de M * dt cuando la ventana histórica está llena.
         """
         seq_len = self.model.config.seq_history
-        if not self.pos_buffer or state.time == 0.0:
+        if (
+            not self.pos_buffer
+            or state.time == 0.0
+            or self.pos_buffer[-1].shape != state.positions.shape
+            or self.pos_buffer[-1].dtype != state.positions.dtype
+        ):
             self.reset_history(state)
 
         # Durante los primeros (seq_len - 1) macro-pasos, avanzar con el integrador semilla
@@ -203,21 +208,44 @@ class SurrogateTransformerIntegrator(IIntegrator):
         hist_q = torch.stack(self.pos_buffer[-seq_len:], dim=1)  # [B, S, N, 3]
         hist_v = torch.stack(self.vel_buffer[-seq_len:], dim=1)  # [B, S, N, 3]
 
+        # Alinear dtype/device con los pesos del modelo (p. ej. estado FP32 en Plummer vs. modelo FP64)
+        first_param = next(self.model.parameters(), None)
+        orig_dtype = state.positions.dtype
+        orig_device = state.positions.device
+        if first_param is not None and (hist_q.dtype != first_param.dtype or hist_q.device != first_param.device):
+            m_dtype, m_device = first_param.dtype, first_param.device
+            hist_q_in = hist_q.to(device=m_device, dtype=m_dtype)
+            hist_v_in = hist_v.to(device=m_device, dtype=m_dtype)
+            masses_in = state.masses.to(device=m_device, dtype=m_dtype)
+            ref_e = self.reference_energy.to(device=m_device, dtype=m_dtype) if self.reference_energy is not None else None
+            ref_l = (
+                self.reference_angular_momentum.to(device=m_device, dtype=m_dtype)
+                if self.reference_angular_momentum is not None
+                else None
+            )
+        else:
+            hist_q_in, hist_v_in, masses_in = hist_q, hist_v, state.masses
+            ref_e, ref_l = self.reference_energy, self.reference_angular_momentum
+
         try:
             q_next, v_next = self.model.predict_macro_step(
-                history_positions=hist_q,
-                history_velocities=hist_v,
-                masses=state.masses,
-                reference_energy=self.reference_energy,
-                reference_angular_momentum=self.reference_angular_momentum,
+                history_positions=hist_q_in,
+                history_velocities=hist_v_in,
+                masses=masses_in,
+                reference_energy=ref_e,
+                reference_angular_momentum=ref_l,
             )
         except TypeError:
             q_next, v_next = self.model.predict_macro_step(
-                history_positions=hist_q,
-                history_velocities=hist_v,
-                masses=state.masses,
-                reference_energy=self.reference_energy,
+                history_positions=hist_q_in,
+                history_velocities=hist_v_in,
+                masses=masses_in,
+                reference_energy=ref_e,
             )
+
+        if q_next.dtype != orig_dtype or q_next.device != orig_device:
+            q_next = q_next.to(device=orig_device, dtype=orig_dtype)
+            v_next = v_next.to(device=orig_device, dtype=orig_dtype)
 
         # Actualizar ventana deslizante con el nuevo estado macro-temporal
         self.pos_buffer.append(q_next.clone())

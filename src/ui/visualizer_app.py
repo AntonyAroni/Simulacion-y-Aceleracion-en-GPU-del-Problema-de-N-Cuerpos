@@ -859,8 +859,8 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         sec_name = self.combo_secondary.currentText()
         prim_int = self.integrators[prim_name]
 
-        # Avanzar integrador primario
-        if "Transformer" in prim_name and self.state_primary.num_bodies == 3:
+        # Avanzar integrador primario (mantener macro_dt = 0.03 entrenado para el Transformer)
+        if "Transformer" in prim_name:
             self.state_primary = prim_int.step(self.state_primary, 0.003)
         else:
             self.state_primary = prim_int.step(self.state_primary, self.dt)
