@@ -87,7 +87,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     navLinks.forEach((link) => {
-      link.classList.toggle("active", link.getAttribute("href") === `#${current}`);
+      const href = link.getAttribute("href") || "";
+      if (href.startsWith("#")) {
+        link.classList.toggle("active", href === `#${current}`);
+      }
     });
   });
 });

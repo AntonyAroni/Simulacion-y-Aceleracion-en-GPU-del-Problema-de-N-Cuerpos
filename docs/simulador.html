@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Web en Vivo — N-Cuerpos, Caos Fractal y 3D Plummer (UNSA)</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162036;
+      --border: #25344f;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #00e5ff;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .topbar h1 { font-size: 16px; color: #f8fafc; }
+    .topbar .sub { font-size: 12px; color: var(--muted); }
+    .btn-back {
+      text-decoration: none;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      background: rgba(0, 229, 255, 0.08);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn-back:hover { background: rgba(0, 229, 255, 0.18); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 296px;
+      gap: 14px;
+      padding: 14px;
+      flex: 1;
+    }
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .canvas-wrap {
+      flex: 1;
+      min-height: 460px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #090d18;
+      position: relative;
+    }
+    #sim-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #sim-canvas:active { cursor: grabbing; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #38bdf8;
+      margin-bottom: 10px;
+    }
+    .ctrl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px 14px;
+      align-items: center;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    select, input[type="range"] {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    input[type="range"] { padding: 0; accent-color: var(--cyan); }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    button.ctrl-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.ctrl-btn:hover { background: #263554; border-color: var(--cyan); }
+    button.ctrl-btn.primary {
+      background: rgba(0, 229, 255, 0.14);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .chk-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      margin-left: auto;
+      cursor: pointer;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .side-canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+      image-rendering: pixelated;
+    }
+    #fractal-canvas { cursor: crosshair; }
+    .side-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+    .diag-box {
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .info-banner {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(251, 191, 36, 0.06);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .canvas-wrap { min-height: 360px; }
+      .right-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Simulador Interactivo de <em>N</em>-Cuerpos (Edición Web FP64)</h1>
+      <div class="sub">Física Computacional — UNSA 2026-B · Corre 100% en tu navegador a 60 FPS (sin servidor)</div>
+    </div>
+    <a class="btn-back" href="index.html">← Volver a la Documentación</a>
+  </header>
+
+  <main class="workspace">
+    <div class="left-col">
+      <div class="canvas-wrap">
+        <canvas id="sim-canvas"></canvas>
+      </div>
+
+      <section class="panel">
+        <div class="panel-title">Controles de Simulación en Tiempo Real</div>
+        <div class="ctrl-grid">
+          <label class="field">
+            Escenario Físico
+            <select id="sel-scenario">
+              <option value="fig8" selected>Figura-8 Estable (3 Cuerpos)</option>
+              <option value="chaos">3-Cuerpos Caótico (Perturbado)</option>
+              <option value="plummer">Cúmulo de Plummer 3D (N = 128)</option>
+            </select>
+          </label>
+          <label class="field">
+            Integrador Primario (Cian sólido)
+            <select id="sel-primary">
+              <option value="yoshida4" selected>Yoshida 4.º Orden (Simpléctico)</option>
+              <option value="rk4">Runge-Kutta 4 (RK4)</option>
+              <option value="verlet">Velocity Verlet (Orden 2)</option>
+              <option value="euler_cromer">Euler-Cromer (Orden 1)</option>
+              <option value="euler">Euler Explícito (Inestable)</option>
+            </select>
+          </label>
+          <label class="field">
+            Integrador Comparado (Rojo discont.)
+            <select id="sel-secondary">
+              <option value="rk4" selected>Runge-Kutta 4 (RK4)</option>
+              <option value="euler">Euler Explícito (Inestable)</option>
+              <option value="verlet">Velocity Verlet (Orden 2)</option>
+              <option value="none">Ninguno</option>
+            </select>
+          </label>
+          <label class="field">
+            <span id="lbl-dt">dt = 0.020</span>
+            <input id="slider-dt" type="range" min="2" max="95" value="20" />
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="btn-play" class="ctrl-btn primary">Pausar</button>
+          <button id="btn-reset" class="ctrl-btn">Reiniciar</button>
+          <label class="chk-wrap">
+            <input id="chk-auto3d" type="checkbox" checked />
+            Auto-rotar 3D (Plummer)
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <aside class="right-col">
+      <section class="panel">
+        <div class="panel-title">Mapa Fractal FTLE (Clic = Órbita)</div>
+        <canvas id="fractal-canvas" class="side-canvas" width="256" height="256"></canvas>
+        <div id="lbl-fractal" class="side-note">
+          Dimensión Fractal D₀ = 1.631 · Clic en cualquier píxel para lanzar esa perturbación.
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">Retrato de Fase RGB (64×64)</div>
+        <canvas id="phase-canvas" class="side-canvas" width="64" height="64"></canvas>
+        <div id="lbl-diag" class="diag-box">Recolectando ventana orbital...</div>
+        <div class="side-note">
+          <strong>R:</strong> plano (qₓ, qᵧ) · <strong>G:</strong> fase (qₓ, vₓ) · <strong>B:</strong> fase (qᵧ, vᵧ) + deriva |ΔE/E₀|.
+        </div>
+      </section>
+
+      <div class="info-banner">
+        <strong>Nota de versión web:</strong> Los integradores numéricos exactos en FP64, el sparkline, la cámara 3D de Plummer y el mapa fractal GPU real corren aquí al instante. Los modelos PyTorch/CUDA completos (<em>E(3)-Symplectic Transformer</em> y <em>Hybrid CNN–ViT Attention Rollout</em>) se ejecutan localmente mediante <code>python3 launch_visualizer.py</code>.
+      </div>
+    </aside>
+  </main>
+
+  <script src="simulador.js"></script>
+</body>
+</html>

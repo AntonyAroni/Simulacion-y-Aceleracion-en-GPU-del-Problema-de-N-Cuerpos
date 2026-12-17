@@ -70,7 +70,11 @@
    PYTHONPATH=0_PROYECTO python3 0_PROYECTO/run_full_ablation_suite.py
    ```
 
-3. **Lanzar el visualizador científico interactivo en tiempo real (`PySide6` + GPU):**
+3. **Lanzar el visualizador científico interactivo en tiempo real (`PySide6` + GPU, con Sparkline y cámara 3D Plummer):**
    ```bash
    python3 0_PROYECTO/launch_visualizer.py
    ```
+
+4. **Portal Web y Simulador Interactivo en el Navegador (GitHub Pages — sin instalación):**
+   * Abre `0_PROYECTO/docs/index.html` (o `0_PROYECTO/docs/simulador.html`) localmente, o activa **GitHub Pages** (`Settings → Pages → Branch: main /docs`) para publicarlo en:
+     `https://antonyaroni.github.io/Simulacion-y-Aceleracion-en-GPU-del-Problema-de-N-Cuerpos/`

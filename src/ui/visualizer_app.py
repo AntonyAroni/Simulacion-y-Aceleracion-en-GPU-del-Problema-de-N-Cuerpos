@@ -48,8 +48,9 @@ def _numpy_rgb_to_qimage(rgb: np.ndarray) -> QtGui.QImage:
 
 class OrbitalCanvasWidget(QtWidgets.QWidget):
     """
-    Lienzo 2D/3D proyectado con estética astrofísica oscura, estelas con decaimiento alfa
-    y Gaussian Splats radiales suaves (estilo ParticleGS).
+    Lienzo 2D/3D proyectado con estética astrofísica oscura, estelas con decaimiento alfa,
+    Gaussian Splats radiales suaves (estilo ParticleGS), cámara orbital 3D en perspectiva
+    para el cúmulo de Plummer y mini gráfica deslizante (sparkline) logarítmica de |ΔE/E0|.
     """
 
     def __init__(self, parent=None) -> None:
@@ -59,6 +60,17 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         self.offset_x = 0.0
         self.offset_y = 0.0
         self._last_drag: QtCore.QPointF | None = None
+
+        # Parámetros de cámara orbital 3D en perspectiva (Plummer N=128)
+        self.is_3d_mode = False
+        self.yaw = 0.45
+        self.pitch = 0.30
+        self.cam_dist = 4.2
+        self.auto_rotate_3d = True
+
+        # Historial deslizante para el sparkline de deriva energética |ΔE/E0|
+        self.drift_hist_primary: deque = deque(maxlen=220)
+        self.drift_hist_secondary: deque = deque(maxlen=220)
 
         self.primary_trails: List[deque] = []
         self.secondary_trails: List[deque] = []
@@ -71,9 +83,18 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         self.hud_lines: List[str] = []
 
     def reset_trails(self, n_bodies: int) -> None:
-        max_len = 260 if n_bodies <= 8 else 24
+        max_len = 260 if n_bodies <= 8 else 16
         self.primary_trails = [deque(maxlen=max_len) for _ in range(n_bodies)]
         self.secondary_trails = [deque(maxlen=max_len) for _ in range(n_bodies)]
+        self.drift_hist_primary.clear()
+        self.drift_hist_secondary.clear()
+        self.is_3d_mode = n_bodies > 12
+        self.offset_x = 0.0
+        self.offset_y = 0.0
+        if self.is_3d_mode:
+            self.yaw = 0.45
+            self.pitch = 0.30
+            self.cam_dist = 4.2
 
     def update_states(
         self,
@@ -81,6 +102,8 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         vel_primary: np.ndarray,
         pos_secondary: np.ndarray | None,
         hud_lines: List[str],
+        drift_primary: float = 0.0,
+        drift_secondary: float | None = None,
     ) -> None:
         n_bodies = pos_primary.shape[0]
         if len(self.primary_trails) != n_bodies:
@@ -91,15 +114,29 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         self.secondary_pos = pos_secondary
         self.hud_lines = hud_lines
 
-        for i in range(n_bodies):
-            self.primary_trails[i].append((float(pos_primary[i, 0]), float(pos_primary[i, 1])))
-            if pos_secondary is not None:
-                self.secondary_trails[i].append((float(pos_secondary[i, 0]), float(pos_secondary[i, 1])))
+        self.drift_hist_primary.append(float(drift_primary))
+        if drift_secondary is not None:
+            self.drift_hist_secondary.append(float(drift_secondary))
+        else:
+            self.drift_hist_secondary.clear()
+
+        if self.is_3d_mode and self.auto_rotate_3d and self._last_drag is None:
+            self.yaw += 0.008
+
+        if n_bodies <= 12:
+            for i in range(n_bodies):
+                self.primary_trails[i].append((float(pos_primary[i, 0]), float(pos_primary[i, 1])))
+                if pos_secondary is not None:
+                    self.secondary_trails[i].append((float(pos_secondary[i, 0]), float(pos_secondary[i, 1])))
         self.update()
 
     def wheelEvent(self, event: QtGui.QWheelEvent) -> None:
-        factor = 1.12 if event.angleDelta().y() > 0 else 0.89
-        self.scale_px = float(np.clip(self.scale_px * factor, 25.0, 900.0))
+        if self.is_3d_mode:
+            factor = 0.90 if event.angleDelta().y() > 0 else 1.11
+            self.cam_dist = float(np.clip(self.cam_dist * factor, 1.4, 18.0))
+        else:
+            factor = 1.12 if event.angleDelta().y() > 0 else 0.89
+            self.scale_px = float(np.clip(self.scale_px * factor, 25.0, 900.0))
         self.update()
 
     def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
@@ -109,8 +146,12 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
     def mouseMoveEvent(self, event: QtGui.QMouseEvent) -> None:
         if self._last_drag is not None:
             delta = event.position() - self._last_drag
-            self.offset_x += delta.x()
-            self.offset_y += delta.y()
+            if self.is_3d_mode:
+                self.yaw += delta.x() * 0.0085
+                self.pitch = float(np.clip(self.pitch + delta.y() * 0.0085, -1.45, 1.45))
+            else:
+                self.offset_x += delta.x()
+                self.offset_y += delta.y()
             self._last_drag = event.position()
             self.update()
 
@@ -122,19 +163,106 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         cy = self.height() * 0.5 + self.offset_y
         return cx + x * self.scale_px, cy - y * self.scale_px
 
+    def _project_3d(self, x: float, y: float, z: float) -> Tuple[float, float, float, float]:
+        """Proyección 3D en perspectiva con rotación orbital (yaw, pitch)."""
+        cy_a, sy_a = float(np.cos(self.yaw)), float(np.sin(self.yaw))
+        cp_a, sp_a = float(np.cos(self.pitch)), float(np.sin(self.pitch))
+
+        # Rotación alrededor del eje Y (yaw)
+        x1 = cy_a * x + sy_a * z
+        z1 = -sy_a * x + cy_a * z
+        # Rotación alrededor del eje X (pitch)
+        y2 = cp_a * y - sp_a * z1
+        z2 = sp_a * y + cp_a * z1
+
+        denom = max(self.cam_dist - z2, 0.35)
+        fov = min(self.width(), self.height()) * 0.62
+        persp = fov / denom
+        sx = self.width() * 0.5 + x1 * persp
+        sy = self.height() * 0.5 - y2 * persp
+        return sx, sy, z2, persp
+
+    def _draw_3d_axes(self, painter: QtGui.QPainter) -> None:
+        """Dibuja ejes cartesianos 3D sutiles en perspectiva para orientar la rotación."""
+        ox, oy, _, _ = self._project_3d(0.0, 0.0, 0.0)
+        axes = [
+            ((1.4, 0.0, 0.0), QtGui.QColor(239, 68, 68, 120), "X"),
+            ((0.0, 1.4, 0.0), QtGui.QColor(52, 211, 153, 120), "Y"),
+            ((0.0, 0.0, 1.4), QtGui.QColor(56, 189, 248, 120), "Z"),
+        ]
+        font = QtGui.QFont("Monospace", 8)
+        painter.setFont(font)
+        for (ax, ay, az), col, lbl in axes:
+            ex, ey, _, _ = self._project_3d(ax, ay, az)
+            painter.setPen(QtGui.QPen(col, 1.2))
+            painter.drawLine(int(ox), int(oy), int(ex), int(ey))
+            painter.drawText(int(ex) + 4, int(ey) + 3, lbl)
+
     def _draw_gaussian_splat(
-        self, painter: QtGui.QPainter, sx: float, sy: float, radius: float, core_color: QtGui.QColor
+        self, painter: QtGui.QPainter, sx: float, sy: float, radius: float, core_color: QtGui.QColor, alpha_mul: float = 1.0
     ) -> None:
+        a0 = int(np.clip(245 * alpha_mul, 20, 255))
+        a1 = int(np.clip(190 * alpha_mul, 15, 255))
         grad = QtGui.QRadialGradient(sx, sy, radius)
-        c0 = QtGui.QColor(255, 255, 255, 245)
-        c1 = QtGui.QColor(core_color.red(), core_color.green(), core_color.blue(), 190)
-        c2 = QtGui.QColor(core_color.red(), core_color.green(), core_color.blue(), 0)
-        grad.setColorAt(0.0, c0)
-        grad.setColorAt(0.28, c1)
-        grad.setColorAt(1.0, c2)
+        grad.setColorAt(0.0, QtGui.QColor(255, 255, 255, a0))
+        grad.setColorAt(0.28, QtGui.QColor(core_color.red(), core_color.green(), core_color.blue(), a1))
+        grad.setColorAt(1.0, QtGui.QColor(core_color.red(), core_color.green(), core_color.blue(), 0))
         painter.setBrush(QtGui.QBrush(grad))
         painter.setPen(QtCore.Qt.PenStyle.NoPen)
         painter.drawEllipse(QtCore.QPointF(sx, sy), radius, radius)
+
+    def _draw_energy_sparkline(self, painter: QtGui.QPainter) -> None:
+        """Mini gráfica deslizante (sparkline) en escala log10 de |ΔE/E0| en la esquina inferior izquierda."""
+        if len(self.drift_hist_primary) < 2:
+            return
+        w_box, h_box = 285, 96
+        x0 = 14
+        y0 = self.height() - h_box - 14
+        rect = QtCore.QRectF(x0, y0, w_box, h_box)
+
+        painter.setBrush(QtGui.QColor(11, 18, 34, 210))
+        painter.setPen(QtGui.QPen(QtGui.QColor(51, 65, 85, 220), 1.0))
+        painter.drawRoundedRect(rect, 6.0, 6.0)
+
+        font = QtGui.QFont("Monospace", 7.5)
+        painter.setFont(font)
+        painter.setPen(QtGui.QColor(148, 163, 184))
+        painter.drawText(x0 + 8, y0 + 13, "Sparkline log10 |ΔE/E0|  (— Prim.  -- Comp.)")
+
+        px0, py0 = x0 + 34, y0 + 20
+        pw, ph = w_box - 44, h_box - 28
+        log_min, log_max = -16.0, 0.5
+
+        def to_py(val: float) -> float:
+            lv = float(np.log10(max(val, 1e-16)))
+            norm = (lv - log_min) / (log_max - log_min)
+            return py0 + ph * (1.0 - float(np.clip(norm, 0.0, 1.0)))
+
+        # Líneas de referencia horizontales (10^0, 10^-8, 10^-16)
+        ref_pen = QtGui.QPen(QtGui.QColor(45, 58, 84, 170), 0.8, QtCore.Qt.PenStyle.DotLine)
+        for exp_val in (0, -8, -16):
+            gy = to_py(10.0 ** exp_val)
+            painter.setPen(ref_pen)
+            painter.drawLine(int(px0), int(gy), int(px0 + pw), int(gy))
+            painter.setPen(QtGui.QColor(120, 138, 166))
+            painter.drawText(x0 + 4, int(gy) + 3, f"1e{exp_val}")
+
+        def draw_series(series: deque, color: QtGui.QColor, dashed: bool) -> None:
+            n = len(series)
+            if n < 2:
+                return
+            style = QtCore.Qt.PenStyle.DashLine if dashed else QtCore.Qt.PenStyle.SolidLine
+            painter.setPen(QtGui.QPen(color, 1.6, style))
+            pts = []
+            for idx, val in enumerate(series):
+                sx = px0 + (idx / float(max(series.maxlen - 1, 1))) * pw
+                sy = to_py(val)
+                pts.append(QtCore.QPointF(sx, sy))
+            painter.drawPolyline(QtGui.QPolygonF(pts))
+
+        if self.show_secondary and len(self.drift_hist_secondary) >= 2:
+            draw_series(self.drift_hist_secondary, QtGui.QColor(255, 92, 74, 230), dashed=True)
+        draw_series(self.drift_hist_primary, QtGui.QColor(0, 229, 255, 240), dashed=False)
 
     def paintEvent(self, event: QtGui.QPaintEvent) -> None:
         painter = QtGui.QPainter(self)
@@ -143,12 +271,14 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         # Fondo espacial oscuro
         painter.fillRect(self.rect(), QtGui.QColor(9, 13, 24))
 
-        # Rejilla de coordenadas sutil
-        grid_pen = QtGui.QPen(QtGui.QColor(28, 38, 62), 1)
-        painter.setPen(grid_pen)
-        cx, cy = self._world_to_screen(0.0, 0.0)
-        painter.drawLine(int(cx), 0, int(cx), self.height())
-        painter.drawLine(0, int(cy), self.width(), int(cy))
+        if self.is_3d_mode:
+            self._draw_3d_axes(painter)
+        else:
+            grid_pen = QtGui.QPen(QtGui.QColor(28, 38, 62), 1)
+            painter.setPen(grid_pen)
+            cx, cy = self._world_to_screen(0.0, 0.0)
+            painter.drawLine(int(cx), 0, int(cx), self.height())
+            painter.drawLine(0, int(cy), self.width(), int(cy))
 
         if self.primary_pos is None:
             return
@@ -161,24 +291,45 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         ]
         color_secondary = QtGui.QColor(255, 92, 74)
 
-        # 1. Estelas secundarias (ej. RK4 / Euler) en rojo discontinuo
-        if self.show_secondary and self.secondary_pos is not None and n_bodies <= 12:
+        if self.is_3d_mode:
+            # Renderizado 3D en perspectiva con ordenamiento por profundidad (Painter's algorithm)
+            speeds = np.linalg.norm(self.primary_vel, axis=-1) if self.primary_vel is not None else np.ones(n_bodies)
+            max_spd = float(np.max(speeds)) + 1e-6
+            draw_items = []
             for i in range(n_bodies):
-                pts = self.secondary_trails[i]
-                if len(pts) > 1:
-                    pen = QtGui.QPen(QtGui.QColor(255, 92, 74, 155), 1.6, QtCore.Qt.PenStyle.DashLine)
-                    painter.setPen(pen)
-                    poly = QtGui.QPolygonF([QtCore.QPointF(*self._world_to_screen(x, y)) for x, y in pts])
-                    painter.drawPolyline(poly)
-                sx, sy = self._world_to_screen(float(self.secondary_pos[i, 0]), float(self.secondary_pos[i, 1]))
-                self._draw_gaussian_splat(painter, sx, sy, 12.0, color_secondary)
+                sx, sy, depth, persp = self._project_3d(
+                    float(self.primary_pos[i, 0]),
+                    float(self.primary_pos[i, 1]),
+                    float(self.primary_pos[i, 2]),
+                )
+                draw_items.append((depth, sx, sy, persp, float(speeds[i])))
+            draw_items.sort(key=lambda item: item[0])  # De más lejano a más cercano
 
-        # 2. Estelas y splats gaussianos primarios (Yoshida / E(3)-Transformer / Plummer)
-        speeds = np.linalg.norm(self.primary_vel, axis=-1) if self.primary_vel is not None else np.ones(n_bodies)
-        max_spd = float(np.max(speeds)) + 1e-6
+            for depth, sx, sy, persp, spd in draw_items:
+                t = float(np.clip(spd / max_spd, 0.0, 1.0))
+                base_col = QtGui.QColor(
+                    int(40 + 215 * t),
+                    int(140 + 100 * (1 - abs(2 * t - 1))),
+                    int(255 * (1 - t)),
+                )
+                radius = float(np.clip(persp * 0.095, 3.0, 18.0))
+                alpha_mul = float(np.clip(0.45 + 0.55 * ((depth + 2.5) / 5.0), 0.35, 1.0))
+                self._draw_gaussian_splat(painter, sx, sy, radius, base_col, alpha_mul=alpha_mul)
+        else:
+            # 1. Estelas secundarias (ej. RK4 / Euler) en rojo discontinuo
+            if self.show_secondary and self.secondary_pos is not None:
+                for i in range(n_bodies):
+                    pts = self.secondary_trails[i]
+                    if len(pts) > 1:
+                        pen = QtGui.QPen(QtGui.QColor(255, 92, 74, 155), 1.6, QtCore.Qt.PenStyle.DashLine)
+                        painter.setPen(pen)
+                        poly = QtGui.QPolygonF([QtCore.QPointF(*self._world_to_screen(x, y)) for x, y in pts])
+                        painter.drawPolyline(poly)
+                    sx, sy = self._world_to_screen(float(self.secondary_pos[i, 0]), float(self.secondary_pos[i, 1]))
+                    self._draw_gaussian_splat(painter, sx, sy, 12.0, color_secondary)
 
-        for i in range(n_bodies):
-            if n_bodies <= 12:
+            # 2. Estelas y splats gaussianos primarios (Yoshida / E(3)-Transformer)
+            for i in range(n_bodies):
                 base_col = palette_primary[i % len(palette_primary)]
                 pts = self.primary_trails[i]
                 if len(pts) > 1:
@@ -186,17 +337,10 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
                     painter.setPen(pen)
                     poly = QtGui.QPolygonF([QtCore.QPointF(*self._world_to_screen(x, y)) for x, y in pts])
                     painter.drawPolyline(poly)
-                radius = 16.0
-            else:
-                # Cúmulo de Plummer: color por energía cinética local (azul frío -> amarillo caliente)
-                t = float(np.clip(speeds[i] / max_spd, 0.0, 1.0))
-                base_col = QtGui.QColor(int(40 + 215 * t), int(140 + 100 * (1 - abs(2 * t - 1))), int(255 * (1 - t)))
-                radius = 7.5
+                sx, sy = self._world_to_screen(float(self.primary_pos[i, 0]), float(self.primary_pos[i, 1]))
+                self._draw_gaussian_splat(painter, sx, sy, 16.0, base_col)
 
-            sx, sy = self._world_to_screen(float(self.primary_pos[i, 0]), float(self.primary_pos[i, 1]))
-            self._draw_gaussian_splat(painter, sx, sy, radius, base_col)
-
-        # 3. HUD de telemetría
+        # 3. HUD de telemetría superior y sparkline inferior
         painter.setPen(QtGui.QColor(225, 236, 255))
         font = QtGui.QFont("Monospace", 9)
         painter.setFont(font)
@@ -204,6 +348,11 @@ class OrbitalCanvasWidget(QtWidgets.QWidget):
         for line in self.hud_lines:
             painter.drawText(14, y_cursor, line)
             y_cursor += 17
+        if self.is_3d_mode:
+            painter.setPen(QtGui.QColor(148, 163, 184))
+            painter.drawText(14, y_cursor, "Cámara 3D: Arrastrar = rotar órbita | Rueda = zoom")
+
+        self._draw_energy_sparkline(painter)
 
 
 class FractalBasinWidget(QtWidgets.QLabel):
@@ -348,6 +497,9 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         self.btn_play.clicked.connect(self._toggle_play)
         self.btn_reset = QtWidgets.QPushButton("Reiniciar")
         self.btn_reset.clicked.connect(self._reset_simulation)
+        self.chk_auto_rotate = QtWidgets.QCheckBox("Auto-rotar 3D (Plummer)")
+        self.chk_auto_rotate.setChecked(True)
+        self.chk_auto_rotate.toggled.connect(self._on_auto_rotate_toggled)
 
         ctrl_grid.addWidget(QtWidgets.QLabel("Escenario:"), 0, 0)
         ctrl_grid.addWidget(self.combo_scenario, 0, 1)
@@ -359,8 +511,9 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         ctrl_grid.addWidget(self.lbl_dt, 1, 2)
         ctrl_grid.addWidget(self.slider_dt, 1, 3)
 
-        ctrl_grid.addWidget(self.btn_play, 2, 0, 1, 2)
-        ctrl_grid.addWidget(self.btn_reset, 2, 2, 1, 2)
+        ctrl_grid.addWidget(self.btn_play, 2, 0, 1, 1)
+        ctrl_grid.addWidget(self.btn_reset, 2, 1, 1, 1)
+        ctrl_grid.addWidget(self.chk_auto_rotate, 2, 2, 1, 2)
         left_col.addWidget(ctrl_box)
         main_layout.addLayout(left_col, stretch=3)
 
@@ -430,6 +583,9 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
     def _toggle_play(self) -> None:
         self.running = not self.running
         self.btn_play.setText("Pausar" if self.running else "Reanudar")
+
+    def _on_auto_rotate_toggled(self, checked: bool) -> None:
+        self.canvas.auto_rotate_3d = checked
 
     def _reset_simulation(self) -> None:
         scen = self.combo_scenario.currentIndex()
@@ -508,6 +664,7 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
         # Avanzar integrador secundario para comparación directa
         sec_pos_np = None
         sec_drift_str = ""
+        d_es_val: float | None = None
         if sec_name != "Ninguno" and self.state_primary.num_bodies <= 12:
             sec_int = self.integrators[sec_name]
             step_dt = 0.03 if "Transformer" in prim_name else self.dt
@@ -515,8 +672,8 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
             sec_pos_np = self.state_secondary.positions[0].detach().cpu().numpy()
             inv_s = self.auditor.evaluate_invariants(self.state_secondary)
             e_s = float(inv_s["total_energy"][0].item())
-            d_es = abs(e_s - self.e0) / (abs(self.e0) + 1e-15)
-            sec_drift_str = f"Comparado ({sec_name}): |dE/E0| = {d_es:.2e}"
+            d_es_val = abs(e_s - self.e0) / (abs(self.e0) + 1e-15)
+            sec_drift_str = f"Comparado ({sec_name}): |dE/E0| = {d_es_val:.2e}"
 
         inv_p = self.auditor.evaluate_invariants(self.state_primary)
         e_p = float(inv_p["total_energy"][0].item())
@@ -548,7 +705,7 @@ class NBodyVisualizerWindow(QtWidgets.QMainWindow):
             hud.append(sec_drift_str)
 
         self.canvas.show_secondary = sec_name != "Ninguno"
-        self.canvas.update_states(p_np, v_np, sec_pos_np, hud)
+        self.canvas.update_states(p_np, v_np, sec_pos_np, hud, drift_primary=d_ep, drift_secondary=d_es_val)
 
 
 def run_visualizer_app(project_root: Path | None = None) -> None:

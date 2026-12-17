@@ -16,6 +16,11 @@
     </div>
 
     <div class="nav-group">
+      <div class="nav-title">Acceso Directo</div>
+      <a class="nav-link active" href="simulador.html" style="font-weight:700;border:1px solid rgba(0,229,255,0.4);">▶ Abrir Simulador Web</a>
+    </div>
+
+    <div class="nav-group">
       <div class="nav-title">Guía de Uso</div>
       <a class="nav-link active" href="#inicio">Inicio e Instalación</a>
       <a class="nav-link" href="#anatomia">Anatomía Interactiva</a>
@@ -51,7 +56,10 @@
         <span class="chip"><strong>Autores:</strong> A. Aroni · G. Colque · Y. Llampi</span>
         <span class="chip"><strong>Curso:</strong> Física Computacional (UNSA)</span>
         <span class="chip"><strong>GPU Validada:</strong> NVIDIA RTX 4050 (CUDA)</span>
-        <span class="chip"><strong>Interfaz:</strong> PySide6 · 60 FPS</span>
+        <span class="chip"><strong>Interfaz:</strong> PySide6 &amp; Web FP64 · 60 FPS</span>
+      </div>
+      <div style="margin-top: 18px;">
+        <a href="simulador.html" style="display:inline-block;background:#00e5ff;color:#07101e;font-weight:800;text-decoration:none;padding:10px 20px;border-radius:8px;font-size:14px;box-shadow:0 0 18px rgba(0,229,255,0.35);">▶ Abrir Simulador Interactivo en el Navegador (60 FPS)</a>
       </div>
     </header>
 
@@ -157,8 +165,14 @@ python3 0_PROYECTO/launch_visualizer.py</code></pre>
           <tr>
             <td><strong>Rueda / Arrastre en Lienzo</strong></td>
             <td>Gestos de Ratón · Lienzo Central</td>
-            <td><strong>Rueda:</strong> zoom continuo (25–900 px/u). <strong>Clic izquierdo + arrastrar:</strong> desplazamiento libre del marco visual.</td>
-            <td>Permite inspeccionar colisiones cercanas, desviaciones milimétricas entre RK4 y Yoshida o la expansión de cúmulos.</td>
+            <td><strong>2D (3 cuerpos):</strong> zoom (rueda) y desplazamiento (arrastrar). <strong>3D (Plummer N=128):</strong> cámara orbital en perspectiva (arrastrar rota <em>yaw/pitch</em>) con ejes XYZ y casilla <em>Auto-rotar 3D</em>.</td>
+            <td>Permite inspeccionar colisiones cercanas, desviaciones milimétricas entre RK4 y Yoshida o la estructura tridimensional del cúmulo estelar con ordenamiento de profundidad.</td>
+          </tr>
+          <tr>
+            <td><strong>Sparkline <code>|ΔE/E₀|</code></strong></td>
+            <td>Gráfica HUD · Inferior Izq. del Lienzo</td>
+            <td>Mini gráfica deslizante en escala <code>log10</code> (de <code>10⁻¹⁶</code> a <code>10⁰</code>) trazando en vivo la deriva energética del integrador primario (cian) y comparado (rojo discontinuo).</td>
+            <td>Muestra al instante la diferencia entre los arcos periódicos acotados de Yoshida y el crecimiento secular irreversible de Euler/RK4.</td>
           </tr>
         </tbody>
       </table>
