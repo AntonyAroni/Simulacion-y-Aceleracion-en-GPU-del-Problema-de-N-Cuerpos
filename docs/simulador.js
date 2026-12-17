@@ -252,15 +252,28 @@
   const btnReset = document.getElementById("btn-reset");
   const chkAuto3D = document.getElementById("chk-auto3d");
   const lblFractal = document.getElementById("lbl-fractal");
+  const lblZoom = document.getElementById("lbl-zoom");
   const lblDiag = document.getElementById("lbl-diag");
+  const btnFIn = document.getElementById("btn-f-in");
+  const btnFOut = document.getElementById("btn-f-out");
+  const btnFEdge = document.getElementById("btn-f-edge");
+  const btnFReset = document.getElementById("btn-f-reset");
+  const btnFMode = document.getElementById("btn-f-mode");
+  const fractalLegend = document.getElementById("fractal-legend");
 
   let running = true;
   let dt = 0.020;
   let dvxCustom = 0.0, dvyCustom = 0.0;
-  let fractalRange = 0.28;
-  let fractalClickNorm = { x: 0.5, y: 0.5 };
-  let fractalImg = new Image();
-  let fractalLoaded = false;
+
+  // --- Estado de cámara del Fractal de 3 Cuerpos (Zoom real progresivo) ---
+  const BASE_FRACTAL_HALF = 0.28;
+  let fCenterX = 0.0;
+  let fCenterY = 0.0;
+  let fHalfSpan = BASE_FRACTAL_HALF;
+  let fMode = "basins"; // "basins" (cuencas RGB sombreadas) | "ftle" (Lyapunov)
+  const F_SIZE = 128;
+  const fImgData = fractalCtx.createImageData(F_SIZE, F_SIZE);
+  let fJob = { active: false, row: 0, stride: 4, maxSteps: 280 };
 
   let sPrim, sSec, e0, l0;
   let trailsPrim = [], trailsSec = [];
@@ -281,42 +294,229 @@
     const rect = canvas.parentElement.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(320, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(380, Math.floor(rect.height * dpr));
+    canvas.height = Math.max(200, Math.floor(rect.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener("resize", resizeCanvas);
 
-  function drawFractal() {
-    const w = fractalCanvas.width, h = fractalCanvas.height;
-    fractalCtx.fillStyle = "#0b132b";
-    fractalCtx.fillRect(0, 0, w, h);
-    if (fractalLoaded) {
-      fractalCtx.drawImage(fractalImg, 0, 0, w, h);
+  function infernoRGB(x) {
+    const t = Math.max(0, Math.min(1, x));
+    const stops = [
+      [0.0, 10, 8, 28],
+      [0.25, 87, 16, 110],
+      [0.55, 187, 55, 84],
+      [0.82, 249, 142, 9],
+      [1.0, 252, 255, 164],
+    ];
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = stops[i], b = stops[i + 1];
+      if (t <= b[0]) {
+        const u = (t - a[0]) / (b[0] - a[0]);
+        return [
+          (a[1] + u * (b[1] - a[1])) | 0,
+          (a[2] + u * (b[2] - a[2])) | 0,
+          (a[3] + u * (b[3] - a[3])) | 0,
+        ];
+      }
     }
-    const cx = fractalClickNorm.x * w;
-    const cy = (1.0 - fractalClickNorm.y) * h;
-    fractalCtx.strokeStyle = "#00e5ff";
-    fractalCtx.lineWidth = 1.5;
-    fractalCtx.beginPath();
-    fractalCtx.moveTo(cx - 8, cy); fractalCtx.lineTo(cx + 8, cy);
-    fractalCtx.moveTo(cx, cy - 8); fractalCtx.lineTo(cx, cy + 8);
-    fractalCtx.stroke();
-    fractalCtx.beginPath();
-    fractalCtx.arc(cx, cy, 4, 0, Math.PI * 2);
-    fractalCtx.stroke();
+    return [252, 255, 164];
   }
 
-  fractalImg.onload = () => { fractalLoaded = true; drawFractal(); };
-  fractalImg.src = "assets/fractal_ftle.png";
+  /**
+   * Integrador escalar ultrarrápido de 3 cuerpos (Velocity Verlet, cero asignaciones en heap)
+   * para recalcular en tiempo real cada píxel del fractal al hacer zoom.
+   */
+  function evalFractalPixel(dvx, dvy, maxSteps, wantFtle) {
+    const fdt = 0.024;
+    const hdt = 0.012;
+    const soft2 = 1e-4;
+    const escR2 = 3.2 * 3.2;
 
-  fetch("assets/fractal_meta.json")
-    .then((r) => r.json())
-    .then((meta) => {
-      fractalRange = meta.dv_range || 0.28;
-      lblFractal.textContent = `Dimensión Fractal D₀ = ${meta.d0.toFixed(3)} (R² = ${meta.r2.toFixed(3)}) · Clic en cualquier píxel`;
-      drawFractal();
-    })
-    .catch(() => {});
+    let x0 = -0.97000436, y0 = 0.24308753;
+    let x1 = 0.97000436, y1 = -0.24308753;
+    let x2 = 0.0, y2 = 0.0;
+
+    const baseVx3 = -0.93240737, baseVy3 = -0.86473146;
+    const cvx = dvx / 3.0, cvy = dvy / 3.0;
+    let vx0 = -0.5 * baseVx3 - cvx, vy0 = -0.5 * baseVy3 - cvy;
+    let vx1 = -0.5 * baseVx3 - cvx, vy1 = -0.5 * baseVy3 - cvy;
+    let vx2 = baseVx3 + dvx - cvx, vy2 = baseVy3 + dvy - cvy;
+
+    // Aceleración inicial
+    let dx01 = x1 - x0, dy01 = y1 - y0;
+    let r2 = dx01 * dx01 + dy01 * dy01 + soft2;
+    let f01 = 1.0 / (r2 * Math.sqrt(r2));
+    let dx02 = x2 - x0, dy02 = y2 - y0;
+    r2 = dx02 * dx02 + dy02 * dy02 + soft2;
+    let f02 = 1.0 / (r2 * Math.sqrt(r2));
+    let dx12 = x2 - x1, dy12 = y2 - y1;
+    r2 = dx12 * dx12 + dy12 * dy12 + soft2;
+    let f12 = 1.0 / (r2 * Math.sqrt(r2));
+
+    let ax0 = f01 * dx01 + f02 * dx02, ay0 = f01 * dy01 + f02 * dy02;
+    let ax1 = -f01 * dx01 + f12 * dx12, ay1 = -f01 * dy01 + f12 * dy12;
+    let ax2 = -f02 * dx02 - f12 * dx12, ay2 = -f02 * dy02 - f12 * dy12;
+
+    // Trayectoria gemela opcional (Benettin FTLE)
+    let tx0 = x0 + 1e-5, ty0 = y0, tx1 = x1 - 1e-5, ty1 = y1, tx2 = x2, ty2 = y2;
+    let tvx0 = vx0, tvy0 = vy0, tvx1 = vx1, tvy1 = vy1, tvx2 = vx2, tvy2 = vy2;
+    let lyap = 0.0;
+    let maxSeenR2 = 0.0;
+
+    for (let s = 1; s <= maxSteps; s++) {
+      vx0 += hdt * ax0; vy0 += hdt * ay0;
+      vx1 += hdt * ax1; vy1 += hdt * ay1;
+      vx2 += hdt * ax2; vy2 += hdt * ay2;
+
+      x0 += fdt * vx0; y0 += fdt * vy0;
+      x1 += fdt * vx1; y1 += fdt * vy1;
+      x2 += fdt * vx2; y2 += fdt * vy2;
+
+      dx01 = x1 - x0; dy01 = y1 - y0; r2 = dx01 * dx01 + dy01 * dy01 + soft2; f01 = 1.0 / (r2 * Math.sqrt(r2));
+      dx02 = x2 - x0; dy02 = y2 - y0; r2 = dx02 * dx02 + dy02 * dy02 + soft2; f02 = 1.0 / (r2 * Math.sqrt(r2));
+      dx12 = x2 - x1; dy12 = y2 - y1; r2 = dx12 * dx12 + dy12 * dy12 + soft2; f12 = 1.0 / (r2 * Math.sqrt(r2));
+
+      ax0 = f01 * dx01 + f02 * dx02; ay0 = f01 * dy01 + f02 * dy02;
+      ax1 = -f01 * dx01 + f12 * dx12; ay1 = -f01 * dy01 + f12 * dy12;
+      ax2 = -f02 * dx02 - f12 * dx12; ay2 = -f02 * dy02 - f12 * dy12;
+
+      vx0 += hdt * ax0; vy0 += hdt * ay0;
+      vx1 += hdt * ax1; vy1 += hdt * ay1;
+      vx2 += hdt * ax2; vy2 += hdt * ay2;
+
+      if (wantFtle) {
+        let tdx01 = tx1 - tx0, tdy01 = ty1 - ty0; let tr2 = tdx01 * tdx01 + tdy01 * tdy01 + soft2; let tf01 = 1.0 / (tr2 * Math.sqrt(tr2));
+        let tdx02 = tx2 - tx0, tdy02 = ty2 - ty0; tr2 = tdx02 * tdx02 + tdy02 * tdy02 + soft2; let tf02 = 1.0 / (tr2 * Math.sqrt(tr2));
+        let tdx12 = tx2 - tx1, tdy12 = ty2 - ty1; tr2 = tdx12 * tdx12 + tdy12 * tdy12 + soft2; let tf12 = 1.0 / (tr2 * Math.sqrt(tr2));
+        tvx0 += fdt * (tf01 * tdx01 + tf02 * tdx02); tvy0 += fdt * (tf01 * tdy01 + tf02 * tdy02);
+        tvx1 += fdt * (-tf01 * tdx01 + tf12 * tdx12); tvy1 += fdt * (-tf01 * tdy01 + tf12 * tdy12);
+        tvx2 += fdt * (-tf02 * tdx02 - tf12 * tdx12); tvy2 += fdt * (-tf02 * tdy02 - tf12 * tdy12);
+        tx0 += fdt * tvx0; ty0 += fdt * tvy0;
+        tx1 += fdt * tvx1; ty1 += fdt * tvy1;
+        tx2 += fdt * tvx2; ty2 += fdt * tvy2;
+
+        if (s % 20 === 0) {
+          const sep = Math.sqrt(
+            (tx0 - x0) ** 2 + (ty0 - y0) ** 2 + (tx1 - x1) ** 2 + (ty1 - y1) ** 2 +
+            (tx2 - x2) ** 2 + (ty2 - y2) ** 2 + (tvx0 - vx0) ** 2 + (tvy0 - vy0) ** 2 +
+            (tvx1 - vx1) ** 2 + (tvy1 - vy1) ** 2 + (tvx2 - vx2) ** 2 + (tvy2 - vy2) ** 2 + 1e-18
+          );
+          lyap += Math.log(Math.max(sep / 1e-5, 1e-12));
+          const fac = 1e-5 / sep;
+          tx0 = x0 + (tx0 - x0) * fac; ty0 = y0 + (ty0 - y0) * fac;
+          tx1 = x1 + (tx1 - x1) * fac; ty1 = y1 + (ty1 - y1) * fac;
+          tx2 = x2 + (tx2 - x2) * fac; ty2 = y2 + (ty2 - y2) * fac;
+          tvx0 = vx0 + (tvx0 - vx0) * fac; tvy0 = vy0 + (tvy0 - vy0) * fac;
+          tvx1 = vx1 + (tvx1 - vx1) * fac; tvy1 = vy1 + (tvy1 - vy1) * fac;
+          tvx2 = vx2 + (tvx2 - vx2) * fac; tvy2 = vy2 + (tvy2 - vy2) * fac;
+        }
+      }
+
+      const r0 = x0 * x0 + y0 * y0;
+      const r1 = x1 * x1 + y1 * y1;
+      const r2b = x2 * x2 + y2 * y2;
+      const mr = r0 > r1 ? (r0 > r2b ? r0 : r2b) : (r1 > r2b ? r1 : r2b);
+      if (mr > maxSeenR2) maxSeenR2 = mr;
+
+      if (!wantFtle && mr > escR2) {
+        const who = r0 === mr ? 1 : (r1 === mr ? 2 : 3);
+        const shade = 0.42 + 0.58 * (1.0 - Math.log(1 + s) / Math.log(1 + maxSteps));
+        if (who === 1) return [(239 * shade + 16) | 0, (68 * shade) | 0, (68 * shade) | 0];
+        if (who === 2) return [(34 * shade) | 0, (197 * shade + 35) | 0, (94 * shade + 18) | 0];
+        return [(250 * shade + 5) | 0, (204 * shade + 18) | 0, (21 * shade + 12) | 0];
+      }
+    }
+
+    if (wantFtle) {
+      const val = lyap / (maxSteps * fdt);
+      return infernoRGB(val / 3.8);
+    }
+    // Acotado: índigo oscuro sombreado suavemente por excursión radial máxima
+    const glow = Math.min(1.0, Math.sqrt(maxSeenR2) / 2.2);
+    return [(10 + 18 * glow) | 0, (16 + 34 * glow) | 0, (42 + 68 * glow) | 0];
+  }
+
+  function startFractalRender() {
+    const zoom = BASE_FRACTAL_HALF / fHalfSpan;
+    const zoomStr = zoom >= 100 ? `${Math.round(zoom)}×` : `${zoom.toFixed(1)}×`;
+    lblZoom.textContent = zoomStr;
+    const steps = Math.min(540, Math.round(280 + 44 * Math.log2(Math.max(1, zoom))));
+    fJob = { active: true, row: 0, stride: 4, maxSteps: steps };
+    lblFractal.textContent = `Recalculando fractal (${zoomStr}, ${steps} pasos)...`;
+  }
+
+  function stepFractalRender() {
+    if (!fJob.active) return;
+    const tStart = performance.now();
+    const { stride, maxSteps } = fJob;
+    const wantFtle = fMode === "ftle";
+    const data = fImgData.data;
+
+    while (fJob.row < F_SIZE) {
+      const py = fJob.row;
+      const ny = 1.0 - py / (F_SIZE - 1);
+      const dvy = fCenterY + (ny * 2.0 - 1.0) * fHalfSpan;
+
+      for (let px = 0; px < F_SIZE; px += stride) {
+        const nx = px / (F_SIZE - 1);
+        const dvx = fCenterX + (nx * 2.0 - 1.0) * fHalfSpan;
+        const rgb = evalFractalPixel(dvx, dvy, maxSteps, wantFtle);
+
+        for (let dy = 0; dy < stride && py + dy < F_SIZE; dy++) {
+          for (let dx = 0; dx < stride && px + dx < F_SIZE; dx++) {
+            const idx = ((py + dy) * F_SIZE + (px + dx)) * 4;
+            data[idx] = rgb[0];
+            data[idx + 1] = rgb[1];
+            data[idx + 2] = rgb[2];
+            data[idx + 3] = 255;
+          }
+        }
+      }
+      fJob.row += stride;
+      if (performance.now() - tStart > 10.5) break; // Presupuesto de 10.5 ms para mantener 60 FPS
+    }
+
+    drawFractalOverlay();
+
+    if (fJob.row >= F_SIZE) {
+      if (stride > 1) {
+        fJob.stride = 1;
+        fJob.row = 0;
+      } else {
+        fJob.active = false;
+        lblFractal.textContent = `δv=(${dvxCustom >= 0 ? "+" : ""}${dvxCustom.toFixed(4)}, ${dvyCustom >= 0 ? "+" : ""}${dvyCustom.toFixed(4)}) · Rueda/+Zoom recalcula`;
+      }
+    }
+  }
+
+  function drawFractalOverlay() {
+    fractalCtx.putImageData(fImgData, 0, 0);
+    // Dibujar mira sobre la semilla actual si cae dentro de la ventana de zoom
+    const nx = (dvxCustom - (fCenterX - fHalfSpan)) / (2.0 * fHalfSpan);
+    const ny = (dvyCustom - (fCenterY - fHalfSpan)) / (2.0 * fHalfSpan);
+    if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1) {
+      const cx = nx * (F_SIZE - 1);
+      const cy = (1.0 - ny) * (F_SIZE - 1);
+      fractalCtx.strokeStyle = "#00e5ff";
+      fractalCtx.lineWidth = 1.2;
+      fractalCtx.beginPath();
+      fractalCtx.moveTo(cx - 5, cy); fractalCtx.lineTo(cx + 5, cy);
+      fractalCtx.moveTo(cx, cy - 5); fractalCtx.lineTo(cx, cy + 5);
+      fractalCtx.stroke();
+    }
+  }
+
+  function zoomFractal(factor, targetX = null, targetY = null) {
+    if (targetX !== null && targetY !== null) {
+      fCenterX = targetX;
+      fCenterY = targetY;
+    } else {
+      fCenterX = dvxCustom;
+      fCenterY = dvyCustom;
+    }
+    fHalfSpan = Math.max(1e-5, Math.min(BASE_FRACTAL_HALF * 2.0, fHalfSpan * factor));
+    startFractalRender();
+  }
 
   function resetSim() {
     const scen = selScenario.value;
@@ -334,7 +534,8 @@
       is3D = false;
       offX = 0; offY = 0;
       const cw = canvas.clientWidth || 700;
-      scalePx = Math.min(220, cw * 0.26);
+      const ch = canvas.clientHeight || 420;
+      scalePx = Math.min(220, cw * 0.28, ch * 0.62);
       lblDiag.textContent = "Recolectando ventana orbital (120 pasos)...";
       lblDiag.style.color = "#94a3b8";
     }
@@ -664,12 +865,13 @@
     }
 
     drawSparkline();
+    stepFractalRender();
   }
 
   // --- Eventos de control ---
   selScenario.addEventListener("change", () => {
-    if (selScenario.value === "fig8") { dvxCustom = 0; dvyCustom = 0; fractalClickNorm = { x: 0.5, y: 0.5 }; drawFractal(); }
-    if (selScenario.value === "chaos") { dvxCustom = 0.16; dvyCustom = 0.14; fractalClickNorm = { x: 0.5 + 0.16 / (2 * fractalRange), y: 0.5 + 0.14 / (2 * fractalRange) }; drawFractal(); }
+    if (selScenario.value === "fig8") { dvxCustom = 0; dvyCustom = 0; drawFractalOverlay(); }
+    if (selScenario.value === "chaos") { dvxCustom = 0.16; dvyCustom = 0.18; drawFractalOverlay(); }
     resetSim();
   });
   selPrimary.addEventListener("change", resetSim);
@@ -684,17 +886,58 @@
   });
   btnReset.addEventListener("click", resetSim);
 
+  // Clic en fractal: selecciona semilla exacta en la ventana de zoom actual
   fractalCanvas.addEventListener("click", (e) => {
     const r = fractalCanvas.getBoundingClientRect();
     const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const ny = Math.max(0, Math.min(1, 1.0 - (e.clientY - r.top) / r.height));
-    fractalClickNorm = { x: nx, y: ny };
-    dvxCustom = (nx * 2.0 - 1.0) * fractalRange;
-    dvyCustom = (ny * 2.0 - 1.0) * fractalRange;
+    dvxCustom = fCenterX + (nx * 2.0 - 1.0) * fHalfSpan;
+    dvyCustom = fCenterY + (ny * 2.0 - 1.0) * fHalfSpan;
     selScenario.value = "chaos";
-    lblFractal.textContent = `Semilla fractal: δv = (${dvxCustom >= 0 ? "+" : ""}${dvxCustom.toFixed(3)}, ${dvyCustom >= 0 ? "+" : ""}${dvyCustom.toFixed(3)})`;
-    drawFractal();
+    lblFractal.textContent = `δv=(${dvxCustom >= 0 ? "+" : ""}${dvxCustom.toFixed(4)}, ${dvyCustom >= 0 ? "+" : ""}${dvyCustom.toFixed(4)})`;
+    drawFractalOverlay();
     resetSim();
+  });
+
+  // Rueda sobre el fractal: zoom in / out real centrado bajo el cursor con recálculo
+  fractalCanvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = fractalCanvas.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const ny = Math.max(0, Math.min(1, 1.0 - (e.clientY - r.top) / r.height));
+    const wx = fCenterX + (nx * 2.0 - 1.0) * fHalfSpan;
+    const wy = fCenterY + (ny * 2.0 - 1.0) * fHalfSpan;
+    const factor = e.deltaY < 0 ? 0.5 : 2.0;
+    // Mantener el punto bajo el cursor fijo al hacer zoom
+    const newHalf = Math.max(1e-5, Math.min(BASE_FRACTAL_HALF * 2.0, fHalfSpan * factor));
+    fCenterX = wx - (nx * 2.0 - 1.0) * newHalf;
+    fCenterY = wy - (ny * 2.0 - 1.0) * newHalf;
+    fHalfSpan = newHalf;
+    startFractalRender();
+  }, { passive: false });
+
+  btnFIn.addEventListener("click", () => zoomFractal(0.45));
+  btnFOut.addEventListener("click", () => zoomFractal(2.2));
+  btnFReset.addEventListener("click", () => {
+    fCenterX = 0.0; fCenterY = 0.0; fHalfSpan = BASE_FRACTAL_HALF;
+    startFractalRender();
+  });
+  btnFEdge.addEventListener("click", () => {
+    // Coordenada rica en filamentos fractales entre las cuencas m1, m2, m3 y acotado
+    fCenterX = 0.165; fCenterY = 0.205; fHalfSpan = 0.045;
+    dvxCustom = 0.165; dvyCustom = 0.205;
+    selScenario.value = "chaos";
+    startFractalRender();
+    resetSim();
+  });
+  btnFMode.addEventListener("click", () => {
+    fMode = fMode === "basins" ? "ftle" : "basins";
+    btnFMode.textContent = fMode === "basins" ? "Cuencas" : "FTLE";
+    btnFMode.classList.toggle("active", fMode === "ftle");
+    fractalLegend.innerHTML = fMode === "basins"
+      ? '<span><i class="dot" style="background:#0b132b;border:1px solid #475569;"></i>Acotado</span><span><i class="dot" style="background:#ef4444;"></i>Esc. m₁</span><span><i class="dot" style="background:#22c55e;"></i>Esc. m₂</span><span><i class="dot" style="background:#facc15;"></i>Esc. m₃</span>'
+      : '<span><i class="dot" style="background:#0a081c;border:1px solid #475569;"></i>Estable</span><span><i class="dot" style="background:#bb3754;"></i>Transición</span><span><i class="dot" style="background:#fcffa4;"></i>Caos alto</span>';
+    startFractalRender();
   });
 
   // Mouse & Touch para lienzo orbital
@@ -730,5 +973,6 @@
 
   resizeCanvas();
   resetSim();
+  startFractalRender();
   requestAnimationFrame(tick);
 })();

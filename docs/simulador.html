@@ -16,54 +16,61 @@
       --amber: #fbbf24;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+    }
     body {
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 20px;
+      padding: 8px 16px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
+      flex-shrink: 0;
       gap: 10px;
     }
-    .topbar h1 { font-size: 16px; color: #f8fafc; }
-    .topbar .sub { font-size: 12px; color: var(--muted); }
+    .topbar h1 { font-size: 15px; color: #f8fafc; line-height: 1.2; }
+    .topbar .sub { font-size: 11px; color: var(--muted); }
     .btn-back {
       text-decoration: none;
       color: var(--cyan);
       border: 1px solid rgba(0, 229, 255, 0.4);
       background: rgba(0, 229, 255, 0.08);
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 6px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
     }
     .btn-back:hover { background: rgba(0, 229, 255, 0.18); }
 
     .workspace {
       display: grid;
-      grid-template-columns: 1fr 296px;
-      gap: 14px;
-      padding: 14px;
+      grid-template-columns: 1fr 276px;
+      gap: 10px;
+      padding: 10px 12px;
       flex: 1;
+      min-height: 0;
+      overflow: hidden;
     }
     .left-col {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
       min-width: 0;
+      min-height: 0;
     }
     .canvas-wrap {
       flex: 1;
-      min-height: 460px;
+      min-height: 0;
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
@@ -83,27 +90,34 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 8px 11px;
+      flex-shrink: 0;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 6px;
     }
     .panel-title {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       color: #38bdf8;
-      margin-bottom: 10px;
     }
     .ctrl-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 10px 14px;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 8px 10px;
       align-items: center;
     }
     label.field {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
+      gap: 3px;
+      font-size: 11px;
       color: var(--muted);
     }
     select, input[type="range"] {
@@ -111,27 +125,31 @@
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 13px;
+      border-radius: 5px;
+      padding: 4px 6px;
+      font-size: 12px;
     }
     input[type="range"] { padding: 0; accent-color: var(--cyan); }
     .btn-row {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
       flex-wrap: wrap;
-      margin-top: 10px;
+      margin-top: 7px;
     }
     button.ctrl-btn {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid #475569;
-      border-radius: 6px;
-      padding: 7px 14px;
-      font-size: 13px;
+      border-radius: 5px;
+      padding: 4px 11px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+    }
+    button.ctrl-btn.sm {
+      padding: 2px 7px;
+      font-size: 11px;
     }
     button.ctrl-btn:hover { background: #263554; border-color: var(--cyan); }
     button.ctrl-btn.primary {
@@ -139,11 +157,16 @@
       border-color: var(--cyan);
       color: var(--cyan);
     }
+    button.ctrl-btn.active {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
     .chk-wrap {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 12.5px;
+      gap: 5px;
+      font-size: 11.5px;
       color: #cbd5e1;
       margin-left: auto;
       cursor: pointer;
@@ -152,47 +175,93 @@
     .right-col {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .fractal-panel {
+      display: flex;
+      flex-direction: column;
     }
     .side-canvas {
       width: 100%;
+      max-height: 215px;
       aspect-ratio: 1 / 1;
+      object-fit: contain;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 7px;
       display: block;
-      image-rendering: pixelated;
+      margin: 0 auto;
     }
-    #fractal-canvas { cursor: crosshair; }
+    #fractal-canvas { cursor: crosshair; touch-action: none; }
+    #phase-canvas { max-height: 155px; image-rendering: pixelated; }
+    .fractal-toolbar {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      align-items: center;
+    }
+    .zoom-badge {
+      font-size: 10.5px;
+      font-family: monospace;
+      color: var(--amber);
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
     .side-note {
-      font-size: 12px;
+      font-size: 10.8px;
       color: var(--muted);
-      margin-top: 8px;
-      line-height: 1.45;
+      margin-top: 5px;
+      line-height: 1.35;
     }
     .diag-box {
-      font-size: 12.5px;
+      font-size: 11.2px;
       font-weight: 700;
-      margin-top: 8px;
-      padding: 7px 9px;
-      border-radius: 6px;
+      margin-top: 6px;
+      padding: 5px 7px;
+      border-radius: 5px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--muted);
     }
     .info-banner {
-      font-size: 11.5px;
+      font-size: 10.5px;
       color: var(--muted);
       background: rgba(251, 191, 36, 0.06);
       border: 1px solid rgba(251, 191, 36, 0.25);
-      border-radius: 8px;
-      padding: 8px 10px;
-      line-height: 1.45;
+      border-radius: 7px;
+      padding: 6px 8px;
+      line-height: 1.35;
+      flex-shrink: 0;
+    }
+    .legend-dots {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      font-size: 10px;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 3px;
+      vertical-align: middle;
     }
 
+    /* En móvil/tablet vuelve al scroll natural */
     @media (max-width: 960px) {
-      .workspace { grid-template-columns: 1fr; }
+      html, body { height: auto; overflow-y: auto; }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
       .canvas-wrap { min-height: 360px; }
-      .right-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+      .ctrl-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+      .right-col { overflow: visible; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+      .side-canvas, #phase-canvas { max-height: 240px; }
     }
   </style>
 </head>
@@ -200,9 +269,9 @@
   <header class="topbar">
     <div>
       <h1>Simulador Interactivo de <em>N</em>-Cuerpos (Edición Web FP64)</h1>
-      <div class="sub">Física Computacional — UNSA 2026-B · Corre 100% en tu navegador a 60 FPS (sin servidor)</div>
+      <div class="sub">Física Computacional — UNSA 2026-B · 100% en tu navegador a 60 FPS (sin servidor)</div>
     </div>
-    <a class="btn-back" href="index.html">← Volver a la Documentación</a>
+    <a class="btn-back" href="index.html">← Documentación</a>
   </header>
 
   <main class="workspace">
@@ -212,32 +281,35 @@
       </div>
 
       <section class="panel">
-        <div class="panel-title">Controles de Simulación en Tiempo Real</div>
+        <div class="panel-header">
+          <span class="panel-title">Controles de Simulación en Tiempo Real</span>
+          <span class="sub" style="font-size:10.5px;color:var(--muted);">Rueda = zoom · Arrastrar = mover / rotar 3D</span>
+        </div>
         <div class="ctrl-grid">
           <label class="field">
             Escenario Físico
             <select id="sel-scenario">
               <option value="fig8" selected>Figura-8 Estable (3 Cuerpos)</option>
-              <option value="chaos">3-Cuerpos Caótico (Perturbado)</option>
-              <option value="plummer">Cúmulo de Plummer 3D (N = 128)</option>
+              <option value="chaos">3-Cuerpos Caótico</option>
+              <option value="plummer">Cúmulo Plummer 3D (N=128)</option>
             </select>
           </label>
           <label class="field">
-            Integrador Primario (Cian sólido)
+            Integrador Primario (Cian)
             <select id="sel-primary">
-              <option value="yoshida4" selected>Yoshida 4.º Orden (Simpléctico)</option>
+              <option value="yoshida4" selected>Yoshida 4.º Orden</option>
               <option value="rk4">Runge-Kutta 4 (RK4)</option>
-              <option value="verlet">Velocity Verlet (Orden 2)</option>
-              <option value="euler_cromer">Euler-Cromer (Orden 1)</option>
-              <option value="euler">Euler Explícito (Inestable)</option>
+              <option value="verlet">Velocity Verlet</option>
+              <option value="euler_cromer">Euler-Cromer</option>
+              <option value="euler">Euler Explícito</option>
             </select>
           </label>
           <label class="field">
-            Integrador Comparado (Rojo discont.)
+            Comparado (Rojo discont.)
             <select id="sel-secondary">
               <option value="rk4" selected>Runge-Kutta 4 (RK4)</option>
-              <option value="euler">Euler Explícito (Inestable)</option>
-              <option value="verlet">Velocity Verlet (Orden 2)</option>
+              <option value="euler">Euler Explícito</option>
+              <option value="verlet">Velocity Verlet</option>
               <option value="none">Ninguno</option>
             </select>
           </label>
@@ -258,25 +330,43 @@
     </div>
 
     <aside class="right-col">
-      <section class="panel">
-        <div class="panel-title">Mapa Fractal FTLE (Clic = Órbita)</div>
-        <canvas id="fractal-canvas" class="side-canvas" width="256" height="256"></canvas>
+      <section class="panel fractal-panel">
+        <div class="panel-header">
+          <span class="panel-title">Fractal de 3 Cuerpos (Zoom Real)</span>
+          <span id="lbl-zoom" class="zoom-badge">1.0×</span>
+        </div>
+        <canvas id="fractal-canvas" class="side-canvas" width="128" height="128"></canvas>
+        <div class="fractal-toolbar">
+          <button id="btn-f-in" class="ctrl-btn sm primary" title="Acercar y recalcular fractal">+ Zoom</button>
+          <button id="btn-f-out" class="ctrl-btn sm" title="Alejar fractal">− Zoom</button>
+          <button id="btn-f-edge" class="ctrl-btn sm" title="Ir directo al borde fractal autosimilar">Borde</button>
+          <button id="btn-f-reset" class="ctrl-btn sm" title="Volver a vista 1×">1×</button>
+          <button id="btn-f-mode" class="ctrl-btn sm" style="margin-left:auto;" title="Alternar Cuencas vs FTLE">Cuencas</button>
+        </div>
+        <div class="legend-dots" id="fractal-legend">
+          <span><i class="dot" style="background:#0b132b;border:1px solid #475569;"></i>Acotado</span>
+          <span><i class="dot" style="background:#ef4444;"></i>Esc. m₁</span>
+          <span><i class="dot" style="background:#22c55e;"></i>Esc. m₂</span>
+          <span><i class="dot" style="background:#facc15;"></i>Esc. m₃</span>
+        </div>
         <div id="lbl-fractal" class="side-note">
-          Dimensión Fractal D₀ = 1.631 · Clic en cualquier píxel para lanzar esa perturbación.
+          Clic: lanzar órbita · Rueda / +Zoom: recalcular filamentos reales (D₀ = 1.631).
         </div>
       </section>
 
       <section class="panel">
-        <div class="panel-title">Retrato de Fase RGB (64×64)</div>
+        <div class="panel-header">
+          <span class="panel-title">Retrato de Fase RGB (64×64)</span>
+        </div>
         <canvas id="phase-canvas" class="side-canvas" width="64" height="64"></canvas>
         <div id="lbl-diag" class="diag-box">Recolectando ventana orbital...</div>
         <div class="side-note">
-          <strong>R:</strong> plano (qₓ, qᵧ) · <strong>G:</strong> fase (qₓ, vₓ) · <strong>B:</strong> fase (qᵧ, vᵧ) + deriva |ΔE/E₀|.
+          <strong>R:</strong> (qₓ, qᵧ) · <strong>G:</strong> (qₓ, vₓ) · <strong>B:</strong> (qᵧ, vᵧ) + deriva |ΔE/E₀|.
         </div>
       </section>
 
       <div class="info-banner">
-        <strong>Nota de versión web:</strong> Los integradores numéricos exactos en FP64, el sparkline, la cámara 3D de Plummer y el mapa fractal GPU real corren aquí al instante. Los modelos PyTorch/CUDA completos (<em>E(3)-Symplectic Transformer</em> y <em>Hybrid CNN–ViT Attention Rollout</em>) se ejecutan localmente mediante <code>python3 launch_visualizer.py</code>.
+        <strong>Versión web FP64:</strong> El fractal se recalcula <em>en vivo</em> al hacer zoom integrando 16,384 órbitas de 3 cuerpos. Los modelos PyTorch/CUDA (<em>E(3)-Transformer</em> y <em>CNN–ViT</em>) corren en <code>launch_visualizer.py</code>.
       </div>
     </aside>
   </main>
